@@ -121,7 +121,7 @@ object Dependencies {
   lazy val idValidationTest: Seq[ModuleID] = Seq(
     "br.com.caelum.stella"    % "caelum-stella-core"  % "2.2.2"       % Test,
     "dev.personnummer"        % "personnummer"        % "3.5.0"       % Test,
-    "org.hibernate.validator" % "hibernate-validator" % "9.1.6.Final" % Test,
+    "org.hibernate.validator" % "hibernate-validator" % "9.2.0.Final" % Test,
   )
 
   lazy val circeDeps: Seq[ModuleID] = Seq(
