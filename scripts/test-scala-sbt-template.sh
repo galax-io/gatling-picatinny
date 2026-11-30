@@ -23,7 +23,7 @@ fi
 git clone --depth 1 --branch "${TEMPLATES_GATLING_VERSION}" https://github.com/galax-io/templates-gatling.git "$TEMPLATES_DIR"
 
 mkdir -p "$REGISTRY_DIR"
-cat > "$REGISTRY_DIR/galaxio-registry.yaml" <<YAML
+cat >"$REGISTRY_DIR/galaxio-registry.yaml" <<YAML
 apiVersion: galaxio.io/v1
 kind: TemplateRegistry
 packs:
@@ -53,7 +53,7 @@ galaxio template init gatling/scala-sbt \
   --set StartupBannerEnabled=true \
   --set DiagnosticsEnabled=true
 
-cat >> "$PROJECT_DIR/build.sbt" <<'SBT'
+cat >>"$PROJECT_DIR/build.sbt" <<'SBT'
 
 resolvers += Resolver.mavenLocal
 
