@@ -23,7 +23,7 @@ fi
 git clone --depth 1 --branch "${TEMPLATES_GATLING_VERSION}" https://github.com/galax-io/templates-gatling.git "$TEMPLATES_DIR"
 
 mkdir -p "$REGISTRY_DIR"
-cat > "$REGISTRY_DIR/galaxio-registry.yaml" <<YAML
+cat >"$REGISTRY_DIR/galaxio-registry.yaml" <<YAML
 apiVersion: galaxio.io/v1
 kind: TemplateRegistry
 packs:
@@ -64,7 +64,7 @@ cp -R "$ROOT_DIR/examples/kotlin-gradle-example/src/gatling/resources/phoneTempl
   "$PROJECT_DIR/src/gatling/resources/phoneTemplates"
 
 # WireMock for the e2e HTTP integration simulation (Debug)
-cat >> "$PROJECT_DIR/build.gradle.kts" <<'GRADLE'
+cat >>"$PROJECT_DIR/build.gradle.kts" <<'GRADLE'
 
 dependencies {
     gatling("org.wiremock:wiremock:3.13.2")
