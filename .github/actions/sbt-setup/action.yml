@@ -19,7 +19,7 @@ runs:
   using: composite
   steps:
     - name: Setup Java (Temurin ${{ inputs.java-version }})
-      uses: actions/setup-java@v5
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
       with:
         distribution: temurin
         java-version: ${{ inputs.java-version }}
@@ -29,7 +29,7 @@ runs:
       # version ("The actual version is controlled via project/build.properties"). Its default is
       # already an sbt 2 launcher, and the launcher is version-agnostic — it fetches whichever sbt
       # the build asks for. So it is not a mechanism for choosing the major; SBT_VERSION_FLAG is.
-      uses: sbt/setup-sbt@v1
+      uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
       with:
         disk-cache: false # FR-007: never restore the sbt 2 task cache
 
@@ -57,14 +57,14 @@ runs:
         echo "sbt major=$major (version $version)"
 
     - name: Cache Coursier
-      uses: coursier/cache-action@v8
+      uses: coursier/cache-action@057d08c2f9a2c4e7a4d33df3aae657b7db88b8cc # v8.2.0
       with:
         # The two majors resolve different meta-build classpaths (_2.12_1.0 vs _sbt2_3), so the
         # caches must not be shared.
         extraKey: sbt${{ steps.sbt.outputs.major }}
 
     - name: Cache Ivy/SBT
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         # Deliberately NOT ~/.cache/sbt (sbt 2's disk cache) and never target/: a restored task cache
         # lets sbt 2 serve compile and test results this runner never produced (spec 015, FR-007).
