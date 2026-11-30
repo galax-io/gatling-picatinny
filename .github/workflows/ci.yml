@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       - run: sbt scalafmtCheckAll scalafmtSbtCheck
 
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       # Idiomatic-Scala gate (#273): DisableSyntax + ProcedureSyntax + RemoveUnused + OrganizeImports.
       # Local fix: sbt scalafixAll scalafmtAll. Escape hatch: per-site `// scalafix:ok <Rule>` with justification.
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The parity gate is self-contained, so its scope decision (does this PR upgrade sbt?) is
       # tested by running the block the workflow marks against fixture build.properties trees.
       - run: scripts/test-sbt-upgrade-parity-scope.sh
@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       # ADVISORY check (#274): NEVER blocks a merge — incompatibilities vs the latest published
       # release surface as warning annotations on the PR; reviewing them is a release-checklist
@@ -95,7 +95,7 @@ jobs:
       matrix:
         java-version: ['17', '21']
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
         with:
           java-version: ${{ matrix.java-version }}
@@ -115,7 +115,7 @@ jobs:
           action_fail_on_inconclusive: true
       - name: Upload unit test report XML (Java ${{ matrix.java-version }})
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-unit-java${{ matrix.java-version }}
           path: "**/test-reports/*.xml"
@@ -127,7 +127,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       - name: Publish local Picatinny artifact
         shell: bash
@@ -142,7 +142,7 @@ jobs:
           cp -r "$HOME/.ivy2/local/org.galaxio" "${OUT}/ivy/"
           cp -r "$HOME/.m2/repository/org/galaxio" "${OUT}/m2/"
           echo "Staged $(find "${OUT}" -type f | wc -l) files to ${OUT}"
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: picatinny-local
           path: ${{ github.workspace }}/ci-artifacts/
@@ -158,7 +158,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       - name: Example overlay e2e
         env:
@@ -204,7 +204,7 @@ jobs:
         java-version: ['21']
         template: [java-maven, kotlin-gradle, scala-sbt]
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/sbt-setup
         with:
@@ -212,12 +212,12 @@ jobs:
 
       - name: Setup Gradle
         if: matrix.template == 'kotlin-gradle'
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: '8.6'
 
       - name: Setup Go for galaxio CLI
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
           cache: false
@@ -233,13 +233,13 @@ jobs:
 
       - name: Cache Maven repository
         if: matrix.template == 'java-maven'
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
           key: m2-${{ runner.os }}-${{ hashFiles('examples/java-maven-example/pom.xml') }}
           restore-keys: m2-${{ runner.os }}-
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: picatinny-local
           path: ${{ github.workspace }}/ci-artifacts/
@@ -346,7 +346,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       - name: Coverage
         run: sbt clean coverage "Test/testOnly" "integration/testOnly" coverageOff coverageReport coverageAggregate
@@ -362,7 +362,7 @@ jobs:
           action_fail_on_inconclusive: true
       - name: Upload test report XML (coverage gate)
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-coverage
           path: "**/test-reports/*.xml"
@@ -370,14 +370,14 @@ jobs:
           retention-days: 7
       - name: Upload coverage reports to Codecov
         if: always()
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
 
   redis-integration:
     name: Redis Integration
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sbt-setup
       - name: Run Redis integration tests
         run: sbt integration/testOnly
@@ -393,7 +393,7 @@ jobs:
           action_fail_on_inconclusive: true
       - name: Upload integration test report XML
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports-integration
           path: "**/test-reports/*.xml"
