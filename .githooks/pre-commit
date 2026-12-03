@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# pre-commit: formats the staged files and stages them again, and refuses those it cannot (see .githooks/format-check).
+# pre-commit: formats the staged files with lefthook (see lefthook.yml), then runs the unit tests.
 set -euo pipefail
-bash "$(git rev-parse --show-toplevel)/.githooks/format-check" --fix
+command -v lefthook >/dev/null || {
+  echo "pre-commit: lefthook is not installed (brew install lefthook sbt ktlint shfmt ruff)" >&2
+  exit 1
+}
+lefthook run pre-commit --no-auto-install
 # `testOnly`, not `test`: on sbt 2 `test` is `testQuick` and returns success having run zero
 # tests, off a global cache that survives `clean`. Any contributor on an sbt 2 launcher would get
 # a silently vacuous pre-commit gate (spec 012, research D-15).

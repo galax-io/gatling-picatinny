@@ -7,11 +7,9 @@ import org.galaxio.performance.picatinny.feeders.GeneratedPicatinnyFeeders
 import org.galaxio.performance.picatinny.feeders.PicatinnyFeeders
 
 object PicatinnyScenario {
-    fun apply(name: String, transactionName: String): ScenarioBuilder =
-        withFeeders(name).exec(PicatinnyCases.businessOperation(transactionName))
+    fun apply(name: String, transactionName: String): ScenarioBuilder = withFeeders(name).exec(PicatinnyCases.businessOperation(transactionName))
 
-    fun apply(name: String): ScenarioBuilder =
-        withFeeders(name).exec(PicatinnyCases.scenarioOperation())
+    fun apply(name: String): ScenarioBuilder = withFeeders(name).exec(PicatinnyCases.scenarioOperation())
 
     internal fun withFeeders(name: String): ScenarioBuilder {
         var builder = scenario(name)
