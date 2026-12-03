@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-bash "$(git rev-parse --show-toplevel)/.githooks/format-check" || exit 1
+# pre-commit: formats the staged files and stages them again, and refuses those it cannot (see .githooks/format-check).
 set -euo pipefail
+bash "$(git rev-parse --show-toplevel)/.githooks/format-check" --fix
 # `testOnly`, not `test`: on sbt 2 `test` is `testQuick` and returns success having run zero
 # tests, off a global cache that survives `clean`. Any contributor on an sbt 2 launcher would get
 # a silently vacuous pre-commit gate (spec 012, research D-15).
-sbt scalafmtAll scalafmtSbt compile "Test/testOnly"
+sbt compile "Test/testOnly"

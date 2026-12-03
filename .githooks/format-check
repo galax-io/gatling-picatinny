@@ -3,6 +3,9 @@
 #   shell  shfmt -i 2 -ci        python  ruff format        go  gofmt
 #   scala  scalafmt (sbt scalafmtCheckAll, every build with a .scalafmt.conf) — staged commits only; CI's scalafmt job covers --all
 # It checks the staged content, not the working copy. `--all` checks every tracked file (CI runs it so).
+# `--fix` (pre-commit runs it so) formats an unformatted staged file and stages it again: shell and Python with their
+# formatter, a Scala build's staged files with `sbt scalafmtOnly` (never scalafmtAll). It refuses a file that has
+# changes not staged: staging it again would put them in the commit.
 # The Spec Kit kit and the copier template are generated elsewhere and never judged here.
 
 set -euo pipefail
@@ -25,6 +28,8 @@ oxfmt_cmd() {
   if [ -x node_modules/.bin/oxfmt ]; then echo node_modules/.bin/oxfmt; else command -v oxfmt; fi
 }
 
+mode="${1:-}"
+
 need() { command -v "$1" >/dev/null || { echo "format-check: $1 is not installed ($2)" >&2; exit 1; }; }
 
 # formatted <file> <kind>: 0 when the content of <file> is already formatted for <kind>.
@@ -45,29 +50,96 @@ formatted() {
   return $rc
 }
 
+# fix <file> <kind>: formats the working copy of <file> and stages it; 1 when it must not or could not.
+fix() {
+  local f=$1 kind=$2
+  # `git commit <path>` commits from an index of its own, and the repository's index would keep the unformatted file.
+  case "${GIT_INDEX_FILE:-}" in *next-index-*) return 1 ;; esac
+  if [ ! -f "$f" ] || [ -L "$f" ] || ! git diff --quiet -- "$f"; then return 1; fi
+  case "$kind" in
+    shell) shfmt -i 2 -ci -w "./$f" ;;
+    python) ruff format --quiet "./$f" ;;
+    *) return 1 ;;
+  esac || return 1
+  git add -- "$f" && formatted "$f" "$kind" && echo "format-check: formatted $f" >&2
+}
+
+# judge <file> <kind>: lists <file> as unformatted unless it is formatted, or `--fix` made it so.
+judge() {
+  formatted "$1" "$2" && return
+  if [ "$mode" = "--fix" ] && fix "$1" "$2"; then return; fi
+  unformatted+=("$1")
+}
+
 unformatted=()
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in
-    *.sh) need shfmt "brew install shfmt"; formatted "$f" shell || unformatted+=("$f") ;;
-    *.py) need ruff "brew install ruff"; formatted "$f" python || unformatted+=("$f") ;;
+    *.sh) need shfmt "brew install shfmt"; judge "$f" shell ;;
+    *.py) need ruff "brew install ruff"; judge "$f" python ;;
   esac
 done <<<"$files"
 
+# --server: without it sbt 2 hands the commands to its thin client, which reads two of them as one and fails.
+# scala_check <build dir>: 0 when the build passes scalafmt's check
+scala_check() { (cd "$1" && sbt -batch --server scalafmtCheckAll scalafmtSbtCheck >/dev/null 2>&1); }
+
+# scala_owner <file>: the build a Scala or sbt file belongs to: the deepest nested build that holds it, else the root
+scala_owner() {
+  local f=$1 d owner=""
+  for d in ${builds[@]+"${builds[@]}"}; do
+    [ "$d" = . ] && continue
+    case "$f" in "$d"/*) [ "${#d}" -gt "${#owner}" ] && owner=$d ;; esac
+  done
+  echo "${owner:-.}"
+}
+
+# scala_fix <build dir>: runs `sbt scalafmtOnly` on the staged Scala and sbt files of that build, stages them again,
+# and checks the build again; 1 when it must not or could not. Nothing outside the commit is formatted or staged.
+scala_fix() {
+  local d=$1 f list=() paths=""
+  while IFS= read -r f; do
+    case "$f" in *.scala|*.sbt) ;; *) continue ;; esac
+    [ "$(scala_owner "$f")" = "$d" ] || continue
+    # `git commit <path>` commits from an index of its own, and the repository's index would keep the unformatted file.
+    case "${GIT_INDEX_FILE:-}" in *next-index-*) echo "format-check: $f is committed by git commit <path>, so it is not formatted" >&2; return 1 ;; esac
+    if [ ! -f "$f" ] || [ -L "$f" ] || ! git diff --quiet -- "$f"; then
+      echo "format-check: $f has changes not staged, so it is not formatted" >&2
+      return 1
+    fi
+    list+=("$f")
+  done <<<"$files"
+  [ "${#list[@]}" -gt 0 ] || return 1
+  for f in "${list[@]}"; do paths="$paths $PWD/$f"; done
+  (cd "$d" && sbt -batch --server "scalafmtOnly$paths" </dev/null) >/dev/null 2>&1 || {
+    echo "format-check: scalafmtOnly failed in $d" >&2
+    return 1
+  }
+  git add -- "${list[@]}" || return 1
+  scala_check "$d" || return 1
+  printf 'format-check: formatted %s\n' "${list[@]}" >&2
+}
+
 # Scala: scalafmt through sbt, once per build with a .scalafmt.conf, when a commit stages Scala or sbt files.
 # --all skips it: the Scala repositories' CI already runs scalafmt on every pull request.
-if [ "${1:-}" != "--all" ] && printf '%s\n' "$files" | grep -qE '\.(scala|sbt)$'; then
+builds=()
+if [ "$mode" != "--all" ] && printf '%s\n' "$files" | grep -qE '\.(scala|sbt)$'; then
   need sbt "install sbt"
   for d in $(git ls-files '*.scalafmt.conf' | xargs -n1 dirname | sort -u); do
     case "$d" in *"/files"|files) continue ;; esac
     [ -f "$d/build.sbt" ] || continue
-    if ! (cd "$d" && sbt -batch scalafmtCheckAll scalafmtSbtCheck >/dev/null 2>&1); then unformatted+=("$d (scalafmt)"); fi
+    builds+=("$d")
+  done
+  for d in ${builds[@]+"${builds[@]}"}; do
+    scala_check "$d" && continue
+    if [ "$mode" = "--fix" ] && scala_fix "$d"; then continue; fi
+    unformatted+=("$d (scalafmt)")
   done
 fi
 
 if [ "${#unformatted[@]}" -gt 0 ]; then
   echo "format-check: these files are not formatted:" >&2
   printf '  %s\n' "${unformatted[@]}" >&2
-  echo "format them with the tool for their stack, then stage again" >&2
+  echo "format them with the tool for their stack, then stage again (a commit formats only a file staged whole)" >&2
   exit 1
 fi
