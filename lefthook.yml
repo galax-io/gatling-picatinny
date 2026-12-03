@@ -1,0 +1,26 @@
+# Formats what a commit stages and stages it again. CI runs the same formatters as checks.
+# Run by .githooks/pre-commit; enable it with scripts/install-hooks.sh.
+pre-commit:
+  # generated elsewhere and kept byte for byte
+  exclude:
+    - ".specify/**"
+    - ".claude/skills/**"
+    - ".agents/skills/**"
+  jobs:
+    # sbt has no cheap way to take file names; the repository is kept formatted, so only the staged files change
+    - name: scala
+      glob: "*.{scala,sbt}"
+      run: sbt -batch --server scalafmtAll scalafmtSbt
+      stage_fixed: true
+    - name: kotlin
+      glob: "*.{kt,kts}"
+      run: ktlint -F {staged_files}
+      stage_fixed: true
+    - name: shell
+      glob: "*.sh"
+      run: shfmt -i 2 -ci -w {staged_files}
+      stage_fixed: true
+    - name: python
+      glob: "*.py"
+      run: ruff format {staged_files}
+      stage_fixed: true

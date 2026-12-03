@@ -30,14 +30,22 @@ class Debug : SimulationWithTransactions() {
             .joinToString(",", "{", "}") { (field, _) ->
                 "\"$field\":\"{{request.headers.X$field}}\""
             }
-        mock.stubFor(get(urlPathEqualTo("/echo"))
-            .willReturn(aResponse().withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody(feederEchoBody)))
+        mock.stubFor(
+            get(urlPathEqualTo("/echo"))
+                .willReturn(
+                    aResponse().withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody(feederEchoBody),
+                ),
+        )
 
-        mock.stubFor(get(urlPathMatching("/echo/.+"))
-            .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
-                .withBody("""{"ts":"{{request.pathSegments.[1]}}","auth":"{{request.headers.Authorization}}"}""")))
+        mock.stubFor(
+            get(urlPathMatching("/echo/.+"))
+                .willReturn(
+                    aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("""{"ts":"{{request.pathSegments.[1]}}","auth":"{{request.headers.Authorization}}"}"""),
+                ),
+        )
 
         setUp(
             PicatinnyScenario.apply("Picatinny Debug", "kotlin-debug")
@@ -46,7 +54,7 @@ class Debug : SimulationWithTransactions() {
                 .exec(FeederValidationCases.validateAll())
                 .exec(HttpIntegrationCases.echo())
                 .injectOpen(atOnceUsers(1))
-                .protocols(http.baseUrl("http://localhost:${mock.port()}"))
+                .protocols(http.baseUrl("http://localhost:${mock.port()}")),
         ).assertions(PerformanceSupport.noFailedRequests())
     }
 
