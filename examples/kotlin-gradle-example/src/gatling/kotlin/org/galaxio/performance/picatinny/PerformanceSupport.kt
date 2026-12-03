@@ -9,8 +9,7 @@ import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 object PerformanceSupport {
-    fun toScala(duration: Duration): FiniteDuration =
-        FiniteDuration.apply(duration.toNanos(), TimeUnit.NANOSECONDS)
+    fun toScala(duration: Duration): FiniteDuration = FiniteDuration.apply(duration.toNanos(), TimeUnit.NANOSECONDS)
 
     fun noFailedRequests(): Seq<Assertion> {
         val assertion = global().failedRequests().count().shouldBe(0L)

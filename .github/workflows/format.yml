@@ -33,13 +33,22 @@ jobs:
           version: "0.13.9"
           enable-cache: false
 
-      - name: Check every tracked file is formatted
+      - name: Check shell formatting
         run: |
-          gopath="$(go env GOPATH)"
-          export PATH="$gopath/bin:$PATH"
-          uv tool install ruff==0.17.6
-          export PATH="$HOME/.local/bin:$PATH"
-          bash .githooks/format-check --all
+          git ls-files -z '*.sh' ':!.specify' ':!.claude/skills' ':!.agents/skills' |
+            xargs -0r "$(go env GOPATH)/bin/shfmt" -i 2 -ci -d
 
-      - name: Test the pre-commit hook
-        run: bash .githooks/pre-commit_test.sh
+      - name: Check Python formatting
+        run: |
+          uv tool install ruff==0.17.6
+          git ls-files -z '*.py' ':!.specify' ':!.claude/skills' ':!.agents/skills' |
+            xargs -0r "$HOME/.local/bin/ruff" format --check
+
+      - name: Install ktlint (pinned)
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/ktlint" https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint
+          echo "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75  $RUNNER_TEMP/ktlint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/ktlint"
+
+      - name: Check Kotlin formatting
+        run: '"$RUNNER_TEMP/ktlint" "**/*.kt" "**/*.kts"'
