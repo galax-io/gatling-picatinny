@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-hooks.sh — point this clone's git hooks at .githooks/, so every commit, an agent's included,
-# passes the format check. Run once per clone or worktree.
+# is formatted as it is made. Run once per clone or worktree.
 
 set -euo pipefail
 
