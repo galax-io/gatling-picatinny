@@ -1,3 +1,19 @@
+<!--
+Sync Impact Report
+===================
+Version change: 1.2.0 → 1.3.0 (MINOR — materially expanded testing principle and added documentation-only comments rule)
+Modified principles:
+  - III. Test Discipline → III. Test Discipline (NON-NEGOTIABLE) — added canonical red-green-refactor workflow, test-task ordering, no-weakening, acceptance-entry-point, refactoring-on-green, and test-strength verification rules
+  - IV. Small, Focused Changes — added Documentation-only comments rule
+Modified sections: N/A
+Added sections: N/A
+Removed sections: N/A
+Templates requiring updates:
+  - .specify/templates/* — unchanged (shared Spec Kit kit)
+  - .specify/memory/tdd-profile.md — ✅ created with verified sbt/ScalaTest/JUnit/Testcontainers/scoverage/bash commands
+Follow-up TODOs: none
+-->
+
 # Gatling Picatinny Constitution
 
 ## Core Principles
@@ -25,14 +41,32 @@ Version bump rules: PATCH for trivial additive changes (new overload, deprecates
 MINOR for any addition that expands the public surface in a meaningful way; MAJOR for any
 removal or behavioral redefinition. Internal `private`/`package-private` refactors are exempt.
 
-### III. Test Discipline
+### III. Test Discipline (NON-NEGOTIABLE)
 
 Testing follows the authoritative layered model in `TESTING.md` (mirrors how
-`gatling/gatling` tests itself). Work is **test-first** (TDD): write the failing test
-before the code (red → green → refactor); assert exact real values with ≥1
-negative/boundary case; no empty test bodies; no skipped/disabled tests committed; no
-mock asserted against a mock. The Gatling runtime/DSL MUST NOT be mocked where a real
-path exists. Leaf-collaborator mocking is **plain ScalaMock only** (never Mockito).
+`gatling/gatling` tests itself). Every behavior change is driven by a test that
+failed first (**test-first** / TDD: red → green → refactor):
+
+- A test exists and has been observed failing, for the right reason, before the
+  code that makes it pass. The failure output is recorded in
+  `specs/<feature>/tdd/cycle-log.md`.
+- Test tasks are not optional. `tasks.md` places each behavior's test task before
+  its implementation task, and the implementation task is not started until the
+  test is red.
+- Tests are never weakened, skipped, deleted, or filtered out to reach green. When
+  a test and the code disagree, `spec.md` decides which is wrong.
+- Every acceptance criterion in `spec.md` has at least one acceptance test that
+  exercises the real entry point.
+- Refactoring happens only on a green suite, and never changes a test in the same
+  commit as a behavior change.
+- Test strength is verified, not assumed: mutation testing on the changed files
+  where a mutation tool exists, and a deliberate-mutant spot check where it does
+  not.
+
+All tests MUST assert exact real values with ≥1 negative/boundary case, have no
+empty test bodies, commit no skipped/disabled tests, and never assert a mock against
+a mock. The Gatling runtime/DSL MUST NOT be mocked where a real path exists.
+Leaf-collaborator mocking is **plain ScalaMock only** (never Mockito).
 
 The six layers — apply the one(s) that fit the change; they are NOT all mandatory per
 change:
@@ -88,6 +122,10 @@ Default to the minimal change that satisfies the task.
 - Changing serialized config/profile formats MUST be explicitly authorized.
 - Complexity MUST be justified in the plan's Complexity Tracking table when a
   constitution principle is bent.
+- **Documentation-only comments:** Code comments MUST be used strictly for
+  documentation (public API docs, docstrings, generated or contract documentation).
+  Comments MUST NEVER be used to explain hacks, workarounds, or unclear code —
+  fix the underlying code or design instead.
 
 ### V. Release Integrity
 
@@ -157,4 +195,4 @@ versioning policy below, and propagate changes to affected templates and AGENTS.
 Violations require explicit justification in the plan's Complexity Tracking table
 before merging.
 
-**Version**: 1.2.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-08-20
+**Version**: 1.3.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-06
