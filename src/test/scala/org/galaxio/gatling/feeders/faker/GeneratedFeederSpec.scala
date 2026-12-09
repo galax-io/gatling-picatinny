@@ -1,5 +1,6 @@
 package org.galaxio.gatling.feeders.faker
 
+import _root_.br.com.caelum.stella.validation.{CNPJValidator => StellaCnpj, CPFValidator => StellaCpf}
 import org.galaxio.gatling.feeders.LuhnValidator
 import org.galaxio.gatling.feeders.faker.Predef._
 import org.galaxio.gatling.testutil.LocaleFixture
@@ -13,6 +14,9 @@ import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
 import java.time.format.DateTimeFormatter
 import java.time.temporal.{ChronoUnit, UnsupportedTemporalTypeException}
 import java.time.{LocalDate, LocalDateTime, ZoneId}
+import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
+import scala.concurrent.duration._
+import scala.concurrent.{Await, ExecutionContext, ExecutionContextExecutorService, Future}
 
 class GeneratedFeederSpec extends AnyWordSpec with Matchers with ScalaCheckDrivenPropertyChecks {
 
@@ -1268,6 +1272,55 @@ class GeneratedFeederSpec extends AnyWordSpec with Matchers with ScalaCheckDrive
         Faker.br.cpf(formatted = false).sample() should not include "."
       }
     }
+
+    "generate CPF base digits uniformly over 0-9 on every position, leading zero included" in {
+      val sampleSize = 10000
+      Seq(false, true).foreach { formatted =>
+        val values = Vector.fill(sampleSize)(Faker.br.cpf(formatted).sample())
+        assertUniformBaseDigits(values, baseLength = 9)
+        values.foreach(assertValidCpf(_, formatted))
+        values.foreach(assertRejectedByOppositeCpfMode(_, formatted))
+      }
+      Vector.fill(sampleSize)(Faker.br.cpf().sample()).foreach(assertValidCpf(_, formatted = false))
+    }
+
+    "generate CPF safely from shared generators used by many threads" in {
+      Seq(false, true).foreach { formatted =>
+        val values = sampleConcurrently(Faker.br.cpf(formatted))
+        values should have size 4000
+        values.foreach(assertValidCpf(_, formatted))
+        values.exists(_.startsWith("0")) shouldBe true
+      }
+    }
+
+    "build CPF with exact check digits from given base digits, both formats" in {
+      Seq(
+        "000000001" -> "00000000191",
+        "012345678" -> "01234567890",
+        "000000210" -> "00000021008",
+        "000000121" -> "00000012106",
+        "000000035" -> "00000003530",
+        "000000050" -> "00000005070",
+      ).foreach { case (base, expected) =>
+        val raw       = Faker.br.generateCpf(digitsFrom(base), formatted = false)
+        val formatted = Faker.br.generateCpf(digitsFrom(base), formatted = true)
+        raw shouldBe expected
+        formatted shouldBe s"${expected.slice(0, 3)}.${expected.slice(3, 6)}.${expected.slice(6, 9)}-${expected.slice(9, 11)}"
+        assertValidCpf(raw, formatted = false)
+        assertValidCpf(formatted, formatted = true)
+        assertRejectedByOppositeCpfMode(raw, formatted = false)
+        assertRejectedByOppositeCpfMode(formatted, formatted = true)
+      }
+    }
+
+    "discard a CPF base of one repeated digit and draw the next base" in {
+      (0 to 9).foreach { d =>
+        val repeated = d.toString * 9
+        val result   = Faker.br.generateCpf(digitsFrom(repeated + "000000001"), formatted = false)
+        result shouldBe "00000000191"
+        assertValidCpf(result, formatted = false)
+      }
+    }
   }
 
   "Argentinian identifiers" should {
@@ -1471,6 +1524,72 @@ class GeneratedFeederSpec extends AnyWordSpec with Matchers with ScalaCheckDrive
     "generate a formatted CNPJ" in {
       (1 to sampleCount).foreach { _ =>
         Faker.br.cnpj(formatted = true).sample() should fullyMatch regex "\\w{2}\\.\\w{3}\\.\\w{3}/\\w{4}-\\d{2}"
+      }
+    }
+
+    "generate CNPJ base digits uniformly over 0-9 on every position, leading zero included" in {
+      val sampleSize = 10000
+      Seq(false, true).foreach { formatted =>
+        val values = Vector.fill(sampleSize)(Faker.br.cnpj(formatted).sample())
+        assertUniformBaseDigits(values, baseLength = 12)
+        values.foreach(assertValidCnpj(_, formatted))
+        values.foreach(assertRejectedByOppositeCnpjMode(_, formatted))
+      }
+      Vector.fill(sampleSize)(Faker.br.cnpj().sample()).foreach(assertValidCnpj(_, formatted = false))
+    }
+
+    "generate CNPJ safely from shared generators used by many threads" in {
+      Seq(false, true).foreach { formatted =>
+        val values = sampleConcurrently(Faker.br.cnpj(formatted))
+        values should have size 4000
+        values.foreach(assertValidCnpj(_, formatted))
+        values.exists(_.startsWith("0")) shouldBe true
+      }
+    }
+
+    "build CNPJ with exact check digits from given base digits, both formats" in {
+      Seq(
+        "000000000001" -> "00000000000191",
+        "012345670001" -> "01234567000195",
+        "123456780001" -> "12345678000195",
+        "000000000210" -> "00000000021008",
+        "000000000121" -> "00000000012106",
+        "000000000035" -> "00000000003530",
+        "000000000050" -> "00000000005070",
+      ).foreach { case (base, expected) =>
+        val raw       = Faker.br.generateCnpj(digitsFrom(base), formatted = false)
+        val formatted = Faker.br.generateCnpj(digitsFrom(base), formatted = true)
+        raw shouldBe expected
+        formatted shouldBe
+          s"${expected.slice(0, 2)}.${expected.slice(2, 5)}.${expected.slice(5, 8)}/${expected.slice(8, 12)}-${expected.slice(12, 14)}"
+        assertValidCnpj(raw, formatted = false)
+        assertValidCnpj(formatted, formatted = true)
+        assertRejectedByOppositeCnpjMode(raw, formatted = false)
+        assertRejectedByOppositeCnpjMode(formatted, formatted = true)
+      }
+    }
+
+    "discard only the all-zero CNPJ base and draw the next base" in {
+      val result = Faker.br.generateCnpj(digitsFrom("000000000000" + "000000000001"), formatted = false)
+      result shouldBe "00000000000191"
+      assertValidCnpj(result, formatted = false)
+    }
+
+    "keep a CNPJ base of one repeated non-zero digit, which the validator accepts" in {
+      Seq(
+        "111111111111" -> "11111111111180",
+        "222222222222" -> "22222222222259",
+        "333333333333" -> "33333333333328",
+        "444444444444" -> "44444444444405",
+        "555555555555" -> "55555555555576",
+        "666666666666" -> "66666666666645",
+        "777777777777" -> "77777777777714",
+        "888888888888" -> "88888888888893",
+        "999999999999" -> "99999999999962",
+      ).foreach { case (base, expected) =>
+        val result = Faker.br.generateCnpj(digitsFrom(base), formatted = false)
+        result shouldBe expected
+        assertValidCnpj(result, formatted = false)
       }
     }
   }
@@ -1844,6 +1963,68 @@ class GeneratedFeederSpec extends AnyWordSpec with Matchers with ScalaCheckDrive
       bench.fakerIpv6Sample().split(":") should have length 8
       bench.fakerEmailSample() should include("@")
     }
+  }
+
+  private def assertValidCpf(value: String, formatted: Boolean): Unit = {
+    withClue(s"CPF $value (formatted=$formatted): ")(noException should be thrownBy new StellaCpf(formatted).assertValid(value))
+    if (formatted) value should fullyMatch regex "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}"
+    else value should fullyMatch regex "\\d{11}"
+  }
+
+  private def assertRejectedByOppositeCpfMode(value: String, formatted: Boolean): Unit =
+    withClue(s"CPF $value (formatted=$formatted) must fail the opposite validator: ") {
+      an[Exception] should be thrownBy new StellaCpf(!formatted).assertValid(value)
+    }
+
+  private def assertValidCnpj(value: String, formatted: Boolean): Unit = {
+    withClue(s"CNPJ $value (formatted=$formatted): ")(
+      noException should be thrownBy new StellaCnpj(formatted).assertValid(value),
+    )
+    if (formatted) value should fullyMatch regex "\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}-\\d{2}"
+    else value should fullyMatch regex "\\d{14}"
+  }
+
+  private def assertRejectedByOppositeCnpjMode(value: String, formatted: Boolean): Unit =
+    withClue(s"CNPJ $value (formatted=$formatted) must fail the opposite validator: ") {
+      an[Exception] should be thrownBy new StellaCnpj(!formatted).assertValid(value)
+    }
+
+  // Every digit 0..9 must take ~1/10 of every base position: leading zero and zeros anywhere are part of the range.
+  private def assertUniformBaseDigits(values: Seq[String], baseLength: Int): Unit = {
+    val bases = values.map(_.filter(_.isDigit).take(baseLength))
+    (0 until baseLength).foreach { position =>
+      val counts = bases.groupBy(_.charAt(position)).view.mapValues(_.size).toMap
+      ('0' to '9').foreach { digit =>
+        val share = counts.getOrElse(digit, 0).toDouble / bases.size
+        withClue(s"share of '$digit' at base position $position: ")((share >= 0.08 && share <= 0.12) shouldBe true)
+      }
+    }
+  }
+
+  // A deterministic digit source: the given digits in order.
+  private def digitsFrom(digits: String): () => Int = {
+    val it = digits.iterator.map(_.asDigit)
+    () => it.next()
+  }
+
+  // 8 threads x 500 samples of one shared generator, started together from a barrier.
+  private def sampleConcurrently(gen: Generator[String], threads: Int = 8, perThread: Int = 500): Vector[String] = {
+    implicit val pool: ExecutionContextExecutorService =
+      ExecutionContext.fromExecutorService(Executors.newFixedThreadPool(threads))
+    val ready                                          = new CountDownLatch(threads)
+    val started                                        = new CountDownLatch(1)
+    try {
+      val batches = Vector.fill(threads) {
+        Future {
+          ready.countDown()
+          started.await()
+          Vector.fill(perThread)(gen.sample())
+        }
+      }
+      ready.await(30, TimeUnit.SECONDS) shouldBe true
+      started.countDown()
+      Await.result(Future.sequence(batches), 60.seconds).flatten
+    } finally pool.shutdownNow()
   }
 
   private def validateCpf(cpf: String): Boolean = {
