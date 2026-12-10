@@ -1,63 +1,60 @@
 # OpenNFR assertions
 
-**Experimental.** This path reads an [OpenNFR](https://github.com/galax-io/opennfr) `RequirementSet` —
-a tool-agnostic format for load testing requirements — and produces Gatling assertions.
+`OpenNfrAssertions` reads an [OpenNFR](https://github.com/galax-io/opennfr)
+`RequirementSet` YAML file (`apiVersion: opennfr.io/v1`) and compiles its
+criteria and guards into Gatling assertions.
 
-It tracks upstream release **`v0.8.0`**. OpenNFR is pre-1.0 and its schema has changed materially
-between consecutive releases, so **this surface is outside the binary-compatibility guarantee** the
-rest of the library keeps. The deprecated NFR-YAML path (`assertionFromYaml`) is untouched, still
-works, and keeps its guarantees in full.
+<!-- prettier-ignore -->
+> [!NOTE]
+> This is an experimental feature currently under active development. It tracks
+> upstream OpenNFR `v0.8.0`. Because OpenNFR is pre-1.0 and its schema changes
+> between releases, this API sits outside Gatling Picatinny's binary
+> compatibility guarantee. The deprecated `assertionFromYaml` path in
+> [Assertions](assertions.md) remains untouched.
 
-## Using it
+## Load an OpenNFR document
+
+Call `OpenNfrAssertions.fromYaml(path)` inside your `Simulation` and pass the
+returned assertions to `setUp(...).assertions(...)`.
+
+Scala:
 
 ```scala
+import io.gatling.core.Predef._
 import org.galaxio.gatling.assertions.opennfr.OpenNfrAssertions
 
+val nfr = OpenNfrAssertions.fromYaml("src/test/resources/opennfr-e2e.yaml").toSeq
+
 setUp(scn.inject(atOnceUsers(10)))
-  .assertions(OpenNfrAssertions.fromYaml("nfr.yaml"))
+  .assertions(nfr: _*)
 ```
+
+Java:
 
 ```java
 import org.galaxio.gatling.javaapi.OpenNfrAssertions;
 
 setUp(scn.injectOpen(atOnceUsers(10)))
-    .assertions(OpenNfrAssertions.fromYaml("nfr.yaml"));
+    .assertions(OpenNfrAssertions.fromYaml("src/test/resources/opennfr-e2e.yaml"));
 ```
 
-A refusal is **total and loud**: a document carrying one unrenderable predicate produces no
-assertions at all — a run that silently checked nine of ten is the failure this exists to prevent —
-and it lists every reason, so one build surfaces every mistake.
+Kotlin:
 
-## Migrating from NFR-YAML
+```kotlin
+import org.galaxio.gatling.javaapi.OpenNfrAssertions
 
-### Metric keys
+setUp(scn.injectOpen(atOnceUsers(10)))
+  .assertions(OpenNfrAssertions.fromYaml("src/test/resources/opennfr-e2e.yaml"))
+```
 
-| NFR-YAML key | OpenNFR predicate |
-|---|---|
-| `99 перцентиль времени выполнения` | `{metric: http.client.request.duration, aggregation: p99, op: lt, unit: ms}` |
-| `95 перцентиль времени выполнения` | `… aggregation: p95 …` |
-| `75 перцентиль времени выполнения` | `… aggregation: p75 …` |
-| `50 перцентиль времени выполнения` | `… aggregation: p50 …` |
-| `Максимальное время выполнения` | `… aggregation: max …` |
-| `Процент ошибок` | `{bad: {error.type: "*"}, aggregation: rate, op: lt, unit: "%"}` |
+A refusal is total and loud: if any predicate in the document cannot be
+rendered into a Gatling assertion, `OpenNfrAssertions.fromYaml` throws
+`OpenNfrException` listing every reason across the entire file and emits zero
+assertions.
 
-**`op: lt` everywhere.** The deprecated builder's operator is implicit and is always `lt`. Writing
-`lte` states a different requirement.
+## Worked OpenNFR example
 
-The Russian key itself is not lost — it becomes `displayName`, which the format allows in any script.
-The machine identifier `name` is lower-case-and-hyphens and is a separate field.
-
-### Scopes
-
-| NFR-YAML scope | OpenNFR selector |
-|---|---|
-| `all` | `selector: {}` |
-| `GET /test/email` | `{loadtest.request.name: GET /test/email}` |
-| `myGroup / GET /test/id` | `{loadtest.group.name: [myGroup], loadtest.request.name: GET /test/id}` |
-| `A / B / C` | `{loadtest.group.name: [A, B], loadtest.request.name: C}` |
-| `myGroup` — a group with no request | **no equivalent, see below** |
-
-### A worked example
+Every document uses `apiVersion: opennfr.io/v1` and `kind: RequirementSet`.
 
 ```yaml
 apiVersion: opennfr.io/v1
@@ -70,104 +67,121 @@ spec:
     - name: whole-run
       selector: {}
       criteria:
-        - {displayName: 99 перцентиль, metric: http.client.request.duration, aggregation: p99, op: lt, threshold: 1500, unit: ms}
-        - {displayName: Процент ошибок, bad: {error.type: "*"}, aggregation: rate, op: lt, threshold: 5, unit: "%"}
+        - {displayName: 99th percentile, metric: loadtest.request.duration, aggregation: p99, op: lt, threshold: 1500, unit: ms}
+        - {displayName: Error rate, bad: {error.type: "*"}, aggregation: rate, op: lt, threshold: 5, unit: "%"}
+      guards:
+        - {displayName: At least one request, aggregation: count, op: gte, threshold: 1, unit: "{request}"}
 
     - name: checkout
       selector:
         loadtest.group.name: [Checkout]
         loadtest.request.name: POST /checkout
       criteria:
-        - {metric: http.client.request.duration, aggregation: p95, op: lt, threshold: 500, unit: ms}
+        - {metric: loadtest.request.duration, aggregation: p95, op: lt, threshold: 500, unit: ms}
 ```
 
-## What does not survive the move
+## Supported selectors, metrics, and operators
 
-### A scope naming only a group
+Gatling Picatinny implements the OpenNFR `v0.8.0` reach rules directly.
 
-`myGroup: '1600'` **now has an OpenNFR spelling**, as of upstream `v0.8.0`:
+### Selectors
 
-```yaml
-    - name: mygroup-itself
-      selector:
-        loadtest.group.name: [myGroup]
-      criteria:
-        - {metric: loadtest.group.duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
-```
+Selectors map to Gatling's `global`, `forAll`, or `details(...)` assertion
+paths.
 
-Until `v0.8.0` this was refused, and the reason was never a limit of the target: Gatling asserts on a
-group perfectly well. What was missing was a *name*. The format admitted one duration metric, and a
-sum over several requests is not an HTTP request's duration — so no metric name in the format was
-true of the quantity Gatling would return. [`opennfr#89`](https://github.com/galax-io/opennfr/issues/89)
-closed that gap by minting `loadtest.group.duration`, and this renderer follows.
+| Selector | Gatling target | Notes |
+|---|---|---|
+| `{}` | `global` | Applies across all requests |
+| `{loadtest.request.name: "*"}` | `forAll` | Quantifies over every recorded request |
+| `{loadtest.request.name: "POST /login"}` | `details("POST /login")` | Root-anchored request without enclosing group |
+| `{loadtest.group.name: ["A", "B"], loadtest.request.name: "C"}` | `details("A" / "B" / "C")` | Request inside nested groups |
+| `{loadtest.group.name: ["myGroup"]}` | `details("myGroup")` | Group scope; admits only `loadtest.group.duration` |
 
-**Know what the number is.** `loadtest.group.duration` renders to Gatling's **cumulated** response
-time: the **sum of the durations of the operations the group encloses**, not the elapsed time of one
-traversal. A run that pauses inside a group is not charged for the pause. If what you want is the
-requests inside the group, assert them individually, or use `{loadtest.request.name: "*"}` to state
-the bar once for every recorded request — the group number is not that.
+### Metrics, aggregations, and units
 
-**Charts and assertions can disagree, by design.** `gatling.charting.useGroupDurationMetric`
-(default `false`) switches the *report* between the two group quantities and never reaches the
-assertion path — the wall-clock quantity is not exposed on the interface assertions read, so no
-configuration makes it assertable. With that flag set, a run shows wall clock in its charts while its
-assertions judged cumulated response time. Same run, same group, two numbers.
+Only predicates that map to Gatling's response-time and request-count buffers
+are admitted.
 
-**The pairing binds both ways.** `loadtest.group.duration` is admitted *only* under a selector naming
-a group hierarchy with no request name, and under that selector it is the *only* admissible metric —
-`loadtest.request.duration`, any other metric, and a predicate with no metric at all are all refused
-there.
+| Predicate shape | Supported `aggregation` | Supported `unit` |
+|---|---|---|
+| `metric: loadtest.request.duration` | `p<N>` (for example `p99`), `max`, `min`, `avg`, `stddev` | `ms`, `s` (converted exact decimal to whole ms) |
+| `metric: loadtest.group.duration` | `p<N>`, `max`, `min`, `avg`, `stddev` | `ms`, `s` (group-only selector required) |
+| `bad: {error.type: "*"}` | `rate`, `count` | `%`, `1` for `rate`; `{request}` for `count` |
+| No `metric`, no `bad`, no `good` | `count`, `rate` | `{request}` for `count`; `{request}/s` for `rate` |
 
-**`http.client.request.duration` is retired.** It was the format's duration metric until `v0.8.0` and
-is **not aliased**: it named the vantage, the protocol and the granularity in one string when a load
-generator fixes only the first, and it is published by other producers, so one string could carry two
-measurements. Documents carrying it are refused, with a message naming the replacement. Write
-`loadtest.request.duration` for the duration of one recorded operation.
+Supported comparison operators (`op`) are `lt`, `lte`, `gt`, `gte`, and `eq`.
+Unsupported operators (such as `neq`), `sum`, `good`, filtered `bad` numerators,
+non-whole millisecond thresholds, and units outside the table above fail
+validation with an explicit reason.
 
-**Do not write `{loadtest.request.name: myGroup}`.** It renders the identical Gatling call, because a
-one-part path is one-part whatever produced it — and it is a document that says *request* about a
-group. It will pass, and it will be a lie in your requirements file. Now that the group spelling
-exists there is no reason to reach for it: the two render to the same assertion, and only one of them
-says what you mean.
+## Migrate from NFR-YAML to OpenNFR
 
-### A requirement this tool cannot check
+When moving from `assertionFromYaml` (see [Assertions](assertions.md)) to
+`OpenNfrAssertions.fromYaml`, map keys and scopes as follows.
 
-NFR-YAML logs a warning and skips a key it does not recognise, so one file could hold both checkable
-and unassertable requirements. OpenNFR has no "recorded, not checked" construct: such a document is
-refused whole. A mixed file has to be split.
+### Metric keys
 
-### Anything Gatling cannot assert
+The legacy builder's implicit operator is always `lt` (`op: lt`). Store the
+original Russian label in `displayName` if you want to preserve it.
 
-`neq`, `sum`, body-size metrics, an error budget narrowed to a status code, `good`, and units other
-than `ms`/`s` for response time are each refused with the reason the upstream reach tables give.
-
-## A guard is quantified with the criteria it sits beside
-
-A requirement's `selector` is written once and binds its `guards` as well as its `criteria`. Under
-`{loadtest.request.name: "*"}` that means the guard renders as `forAll()` too — and on a run that
-recorded nothing, `forAll()` expands to **zero** assertions and passes.
-
-```yaml
-# Does NOT catch a run that never happened.
-- name: every-endpoint
-  selector: {loadtest.request.name: "*"}
-  guards:
-    - {aggregation: rate, op: gte, threshold: 200, unit: "{request}/s"}
-  criteria:
-    - {metric: http.client.request.duration, aggregation: p99, op: lt, threshold: 500, unit: ms}
-```
-
-**Put the guard that says the run happened on a `{}` requirement**, where it renders as a global
-assertion and fails an empty run. This is upstream
-[`opennfr#69`](https://github.com/galax-io/opennfr/issues/69); the behaviour here is the format's,
-implemented faithfully rather than worked around.
-
-## Known disagreements with upstream
-
-This library follows the published tables even where it has reason to think a row is wrong, and says
-so in the refusal message rather than quietly diverging:
-
-| Shape | Upstream |
+| NFR-YAML key | OpenNFR predicate |
 |---|---|
-| `count` / `rate` over a metric | reported from here; Gatling computes both from the same buffer as the percentiles, so the row looks over-refusing |
-| units `ns`, `us`, `min`, `h` | [`opennfr#74`](https://github.com/galax-io/opennfr/issues/74) — response time reaches all four exactly |
+| `99 перцентиль времени выполнения` | `{metric: loadtest.request.duration, aggregation: p99, op: lt, unit: ms}` |
+| `95 перцентиль времени выполнения` | `{metric: loadtest.request.duration, aggregation: p95, op: lt, unit: ms}` |
+| `75 перцентиль времени выполнения` | `{metric: loadtest.request.duration, aggregation: p75, op: lt, unit: ms}` |
+| `50 перцентиль времени выполнения` | `{metric: loadtest.request.duration, aggregation: p50, op: lt, unit: ms}` |
+| `Максимальное время выполнения` | `{metric: loadtest.request.duration, aggregation: max, op: lt, unit: ms}` |
+| `Процент ошибок` | `{bad: {error.type: "*"}, aggregation: rate, op: lt, unit: "%"}` |
+
+### Scopes and `loadtest.group.duration`
+
+Group-only NFR-YAML targets (such as `myGroup: '1600'`) map to
+`loadtest.group.duration` under a group-only selector in OpenNFR `v0.8.0`:
+
+```yaml
+- name: mygroup-itself
+  selector:
+    loadtest.group.name: [myGroup]
+  criteria:
+    - {metric: loadtest.group.duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
+```
+
+<!-- prettier-ignore -->
+> [!IMPORTANT]
+> `loadtest.group.duration` maps to Gatling's `groupCumulatedResponseTime`,
+> which is the sum of operation durations inside the group and excludes pauses.
+> Setting `gatling.charting.useGroupDurationMetric` changes report charts only
+> and does not affect assertions. Do not put a group name under
+> `loadtest.request.name` as a workaround.
+
+### Retired `http.client.request.duration` metric
+
+OpenNFR `v0.8.0` retired `http.client.request.duration` without an alias.
+Documents using it are refused with an error pointing to
+`loadtest.request.duration` (for individual operations) or
+`loadtest.group.duration` (for group-only selectors).
+
+### Quantified guards
+
+A requirement's `selector` applies to both `criteria` and `guards`. Under
+`{loadtest.request.name: "*"}`, a guard compiles to `forAll()`, which expands to
+zero assertions on an empty run and passes vacuously. Place run-existence guards
+(such as `count >= 1`) on a `{}` global requirement instead.
+
+## Known upstream disagreements
+
+Gatling Picatinny follows OpenNFR's published `v0.8.0` reach tables verbatim
+and notes two upstream disagreements in refusal messages when triggered:
+
+| Shape | Upstream reference |
+|---|---|
+| `count` or `rate` over a duration metric | Reported from Gatling Picatinny; Gatling computes both from the same buffer as percentiles, but the published row refuses them |
+| Units `ns`, `us`, `min`, `h` | [`opennfr#74`](https://github.com/galax-io/opennfr/issues/74) — Gatling `responseTime` supports them, while the published unit table excludes them |
+
+## Next steps
+
+Explore a complete simulation or compare with the deprecated assertions API:
+
+- See a runnable end-to-end OpenNFR simulation in
+  [`OpenNfrAssertionsE2E.scala`](../examples/scala-sbt-example/src/test/scala/org/galaxio/performance/picatinny/OpenNfrAssertionsE2E.scala).
+- Compare with the deprecated NFR-YAML path in [Assertions](assertions.md).

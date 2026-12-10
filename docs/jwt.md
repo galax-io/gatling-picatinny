@@ -1,19 +1,12 @@
 # JWT
 
-[← Back to README](../README.md)
+Gatling Picatinny generates signed JSON Web Tokens (JWTs) using HMAC or
+asymmetric keys, resolves Gatling EL expressions per virtual user, and stores
+tokens or `Authorization: Bearer <token>` headers in the Gatling session.
 
-Generate JWT tokens and store them in Gatling sessions for signing requests.
+## Import the JWT DSL
 
-## Features
-
-- HMAC (HS256/384/512) and RSA/EC (RS256, ES256, etc.) algorithms
-- Standard claims DSL (`iss`, `sub`, `aud`, `exp`, `iat`, `nbf`) with automatic time-based claims
-- Gatling EL expression support (`#{varName}`) for dynamic per-user claims
-- Claim merging — combine base payload from resource with dynamic claims
-- Bearer token helper (`setJwtAsBearer`)
-- PEM key loading utilities
-
-## Import
+Import the JWT helpers for your language.
 
 Scala:
 
@@ -26,8 +19,8 @@ Java:
 ```java
 import org.galaxio.gatling.javaapi.utils.Jwt;
 import org.galaxio.gatling.javaapi.utils.JwtKeysJ;
-import org.galaxio.gatling.utils.jwt.JwtGeneratorBuilder;
 import org.galaxio.gatling.utils.jwt.ClaimsBuilder;
+import org.galaxio.gatling.utils.jwt.JwtGeneratorBuilder;
 ```
 
 Kotlin:
@@ -37,7 +30,11 @@ import org.galaxio.gatling.javaapi.utils.Jwt.*
 import org.galaxio.gatling.javaapi.utils.JwtKeysJ
 ```
 
-## Basic usage (payload from template)
+## Build a token from a payload template
+
+Use `jwt(algorithm, secret)` with `.defaultHeader` and `.payloadFromResource`
+or `.payload` when your token body comes from a JSON template containing
+Gatling EL expressions (`#{varName}`).
 
 Scala:
 
@@ -50,9 +47,9 @@ val jwtGenerator = jwt("HS256", jwtSecretToken)
 Java:
 
 ```java
-JwtGeneratorBuilder jwtGenerator = Jwt.jwt("HS256", "jwtSecretToken")
-        .defaultHeader()
-        .payloadFromResource("jwtTemplates/payload.json");
+JwtGeneratorBuilder jwtGenerator = Jwt.jwt("HS256", jwtSecretToken)
+    .defaultHeader()
+    .payloadFromResource("jwtTemplates/payload.json");
 ```
 
 Kotlin:
@@ -63,7 +60,7 @@ val jwtGenerator = jwt("HS256", jwtSecretToken)
     .payloadFromResource("jwtTemplates/payload.json")
 ```
 
-Payload templates support [Gatling EL](https://gatling.io/docs/gatling/reference/current/session/expression_el/) expressions:
+Payload templates support Gatling EL expressions such as:
 
 ```json
 {
@@ -73,26 +70,40 @@ Payload templates support [Gatling EL](https://gatling.io/docs/gatling/reference
 }
 ```
 
-## Standard claims with ClaimsBuilder
+Templates containing `#{` bypass static JSON syntax validation at builder
+construction time and are evaluated against each virtual user's session when the
+token is generated.
+
+## Build standard and session claims with `ClaimsBuilder`
+
+Use `ClaimsBuilder` (or `Jwt.claims()` in Java and Kotlin) to declare standard
+registered claims (`iss`, `sub`, `aud`, `exp`, `iat`, `nbf`), static custom
+claims, and session-derived claims.
 
 Scala:
 
 ```scala
+import scala.concurrent.duration._
+
 val jwtGenerator = jwt("HS256", secret).defaultHeader
-  .claims(ClaimsBuilder()
-    .issuer("my-service")
-    .subject("#{userId}")
-    .audience("https://api.example.com")
-    .expiresIn(5.minutes)
-    .issuedAtNow
-    .notBeforeNow
-    .claim("role", "admin")
-    .claimFromSession("tenantId", "#{tenantId}"))
+  .claims(
+    ClaimsBuilder()
+      .issuer("my-service")
+      .subject("#{userId}")
+      .audience("https://api.example.com")
+      .expiresIn(5.minutes)
+      .issuedAtNow
+      .notBeforeNow
+      .claim("role", "admin")
+      .claimFromSession("tenantId", "#{tenantId}"),
+  )
 ```
 
 Java:
 
 ```java
+import java.time.Duration;
+
 JwtGeneratorBuilder jwtGenerator = Jwt.jwt("HS256", secret).defaultHeader()
     .claims(Jwt.claims()
         .issuer("my-service")
@@ -108,6 +119,8 @@ JwtGeneratorBuilder jwtGenerator = Jwt.jwt("HS256", secret).defaultHeader()
 Kotlin:
 
 ```kotlin
+import java.time.Duration
+
 val jwtGenerator = jwt("HS256", secret).defaultHeader()
     .claims(claims()
         .issuer("my-service")
@@ -120,9 +133,26 @@ val jwtGenerator = jwt("HS256", secret).defaultHeader()
         .claimFromSession("tenantId", "#{tenantId}"))
 ```
 
-## Claim merging
+### Force JSON types on session claims
 
-Combine a base payload from a resource file with dynamic claims. `ClaimsBuilder` fields take precedence on conflict:
+By default, `claimFromSession(name, el)` infers the JSON type from the runtime
+session value (`Int`/`Long` to JSON number, `Boolean` to JSON boolean,
+collections to JSON array, maps to JSON object, strings to JSON string). Chain
+`.as[T]` in Scala or `.asString()` / `.asLong()` / `.asDouble()` /
+`.asBoolean()` / `.asJson()` in Java and Kotlin to coerce the JSON type:
+
+```scala
+ClaimsBuilder()
+  .claimFromSession("user_id", "#{user_id}").as[String]
+  .claimFromSession("org_id", "#{org_id}").as[Long]
+  .claimFromSession("scopes", "#{scopesJson}").as[org.json4s.JValue]
+```
+
+## Merge a base payload with `ClaimsBuilder`
+
+When you combine `.payload(...)` or `.payloadFromResource(...)` with `.claims(...)`,
+the resolved JSON objects are merged and `ClaimsBuilder` entries take
+precedence on key conflicts.
 
 ```scala
 val gen = jwt("HS256", secret).defaultHeader
@@ -130,11 +160,16 @@ val gen = jwt("HS256", secret).defaultHeader
   .claims(ClaimsBuilder().subject("#{userId}").expiresIn(5.minutes))
 ```
 
-## RSA/EC signing
+## Sign tokens with RSA or EC keys
+
+Load PEM-encoded PKCS#8 private keys (or X.509 public keys) using `JwtKeys` in
+Scala or `JwtKeysJ` in Java and Kotlin.
 
 Scala:
 
 ```scala
+import scala.concurrent.duration._
+
 val privateKey = JwtKeys.rsaPrivateKeyFromResource("keys/private.pem")
 val jwtGenerator = jwt("RS256", privateKey).defaultHeader
   .claims(ClaimsBuilder().issuer("auth-service").expiresIn(1.hour))
@@ -143,6 +178,9 @@ val jwtGenerator = jwt("RS256", privateKey).defaultHeader
 Java:
 
 ```java
+import java.security.PrivateKey;
+import java.time.Duration;
+
 PrivateKey privateKey = JwtKeysJ.rsaPrivateKeyFromResource("keys/private.pem");
 JwtGeneratorBuilder jwtGenerator = Jwt.jwt("RS256", privateKey).defaultHeader()
     .claims(Jwt.claims().issuer("auth-service").expiresIn(Duration.ofHours(1)));
@@ -151,57 +189,46 @@ JwtGeneratorBuilder jwtGenerator = Jwt.jwt("RS256", privateKey).defaultHeader()
 Kotlin:
 
 ```kotlin
+import java.time.Duration
+
 val privateKey = JwtKeysJ.rsaPrivateKeyFromResource("keys/private.pem")
 val jwtGenerator = jwt("RS256", privateKey).defaultHeader()
     .claims(claims().issuer("auth-service").expiresIn(Duration.ofHours(1)))
 ```
 
-Available key loading methods:
+Both `JwtKeys` and `JwtKeysJ` expose eight loaders:
 
-- `rsaPrivateKeyFromResource` / `rsaPrivateKeyFromFile`
-- `ecPrivateKeyFromResource` / `ecPrivateKeyFromFile`
-- `rsaPublicKeyFromResource` / `rsaPublicKeyFromFile`
-- `ecPublicKeyFromResource` / `ecPublicKeyFromFile`
+- `rsaPrivateKeyFromResource` and `rsaPrivateKeyFromFile`
+- `ecPrivateKeyFromResource` and `ecPrivateKeyFromFile`
+- `rsaPublicKeyFromResource` and `rsaPublicKeyFromFile`
+- `ecPublicKeyFromResource` and `ecPublicKeyFromFile`
 
-## Header/payload DSL
+`SigningKey.toString` returns `StringSecret(******)` or `AsymmetricKey(******)`
+so key material doesn't leak in logs or stack traces.
+
+## Customize headers and payloads
+
+Use `.header(...)` or `.headerFromResource(...)` instead of `.defaultHeader`
+when you need custom header claims.
 
 ```scala
 jwt("HS256", secret)
-  .header("""{"alg": "HS256","typ": "JWT", "customField": "customData"}""")
-  .headerFromResource("jwtTemplates/header.json")
-  .defaultHeader
-  .payload("""{"sub": "#{userId}","scope": "api"}""")
-  .payloadFromResource("jwtTemplates/payload.json")
+  .header("""{"alg": "HS256", "typ": "JWT", "kid": "key-1"}""")
+  .payload("""{"sub": "#{userId}", "scope": "api"}""")
 ```
 
-## Signing requests
+## Attach tokens to sessions and requests
+
+Call `setJwt` to store the raw token under a session key, or `setJwtAsBearer`
+to store `"Bearer <token>"` under `"Authorization"` (or a custom key name).
 
 Scala:
 
 ```scala
 .exec(_.setJwt(jwtGenerator, "jwtToken"))
 .exec(addCookie(Cookie("JWT_TOKEN", "#{jwtToken}").withDomain(".example.com").withPath("/")))
-```
 
-Java:
-
-```java
-.exec(Jwt.setJwt(jwtGenerator, "jwtToken"))
-.exec(addCookie(Cookie("JWT_TOKEN", "#{jwtToken}").withDomain(".example.com").withPath("/")))
-```
-
-Kotlin:
-
-```kotlin
-.exec(setJwt(jwtGenerator, "jwtToken"))
-.exec(addCookie(Cookie("JWT_TOKEN", "#{jwtToken}").withDomain(".example.com").withPath("/")))
-```
-
-## Bearer token (Authorization header)
-
-Scala:
-
-```scala
+// Or as a Bearer header value:
 .exec(_.setJwtAsBearer(jwtGenerator))
 .exec(http("request").get("/api").header("Authorization", "#{Authorization}"))
 ```
@@ -209,6 +236,10 @@ Scala:
 Java:
 
 ```java
+.exec(Jwt.setJwt(jwtGenerator, "jwtToken"))
+.exec(addCookie(Cookie("JWT_TOKEN", "#{jwtToken}").withDomain(".example.com").withPath("/")))
+
+// Or as a Bearer header value:
 .exec(Jwt.setJwtAsBearer(jwtGenerator))
 .exec(http("request").get("/api").header("Authorization", "#{Authorization}"))
 ```
@@ -216,47 +247,56 @@ Java:
 Kotlin:
 
 ```kotlin
+.exec(setJwt(jwtGenerator, "jwtToken"))
+.exec(addCookie(Cookie("JWT_TOKEN", "#{jwtToken}").withDomain(".example.com").withPath("/")))
+
+// Or as a Bearer header value:
 .exec(setJwtAsBearer(jwtGenerator))
 .exec(http("request").get("/api").header("Authorization", "#{Authorization}"))
 ```
 
-Custom session key: `setJwtAsBearer(jwtGenerator, "X-Auth")`
+To store the bearer string under a different session key, pass a second
+argument such as `setJwtAsBearer(jwtGenerator, "X-Auth")`.
 
-## Performance
+## Performance and token reuse
 
-An RS256 signature with a 2048-bit key costs about 1 ms of CPU per token: 0.93 ms on an Apple M2 Pro, as the
-[measurement below](#measured-cost-of-a-token) records. An HS256 token costs about 5 µs, so the signature is almost
-all of what an RS256 token costs.
-
-Generate the token once per virtual user, at the start of the scenario or right after login, and reuse it from the
-session through `#{jwt}` or `#{Authorization}`. Do not call `setJwt` before every request: with RS256 that is a
-millisecond of CPU per request. When the token must be renewed, generate a new one when it expires, not on every
-request.
+An RS256 signature with a 2048-bit key takes nearly 1 ms of CPU per token,
+whereas an HS256 token takes about 5 microseconds. Generate a token once per
+virtual user (for example, at scenario start or after login) and reuse
+`#{jwtToken}` or `#{Authorization}` across subsequent requests instead of
+calling `setJwt` before every request.
 
 ```scala
 val scn = scenario("API")
-  .exec(_.setJwtAsBearer(jwtGenerator)) // once per virtual user
+  .exec(_.setJwtAsBearer(jwtGenerator))
   .repeat(100) {
     exec(http("request").get("/api").header("Authorization", "#{Authorization}"))
   }
 ```
 
-### Measured cost of a token
+### Measured token generation cost
 
-The JMH benchmark [`JwtBenchmark`](../src/main/scala/org/galaxio/gatling/utils/jwt/JwtBenchmark.scala) recorded these
-averages on 2026-11-20: Apple M2 Pro, macOS 27.2, OpenJDK 17.0.10, JMH 1.37, 3 warmup and 5 measurement iterations of
-1 s, one thread. Each token has the default header and seven claims: `sub`, four more claims, `iat` and `exp`.
+The JMH benchmark
+[`JwtBenchmark`](../src/main/scala/org/galaxio/gatling/utils/jwt/JwtBenchmark.scala)
+recorded these averages on November 20, 2026 (Apple M2 Pro, macOS 27.2, OpenJDK
+17.0.10, JMH 1.37, 3 warmup and 5 measurement iterations of 1 s, 1 thread; each
+token uses the default header and 7 claims):
 
 | Benchmark method | Token | Time per token |
 |---|---|---:|
-| `hs256TokenStaticClaims` | HS256, static claims | 4.6 ± 0.1 µs |
-| `hs256TokenFiveElClaims` | HS256, five claims from the session by EL | 5.5 ± 0.8 µs |
-| `rs256TokenFiveElClaims` | RS256, 2048-bit key, the same claims | 927.0 ± 28.0 µs |
+| `hs256TokenStaticClaims` | HS256, static claims | 4.6 +/- 0.1 us |
+| `hs256TokenFiveElClaims` | HS256, five EL claims from session | 5.5 +/- 0.8 us |
+| `rs256TokenFiveElClaims` | RS256, 2048-bit key, five EL claims | 927.0 +/- 28.0 us |
 
-Each method ran in its own `sbt Jmh/run`, with JMH inside the JVM that `Jmh/run` forks (`-f 0`):
+Run the benchmark locally with:
 
 ```bash
-sbt "Jmh/run -bm avgt -tu ns -f 0 -wi 3 -i 5 .*JwtBenchmark.rs256TokenFiveElClaims$"
+sbt "Jmh/run .*JwtBenchmark.*"
 ```
 
-To measure on your machine, run `sbt "Jmh/run .*JwtBenchmark.*"`.
+## Next steps
+
+See how JWT authentication pairs with session persistence and examples:
+
+- Persist or restore session cookies across requests in [Storage](storage.md).
+- Inspect the end-to-end JWT setup in [Examples and testing](examples.md).

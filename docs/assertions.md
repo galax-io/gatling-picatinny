@@ -1,38 +1,54 @@
 # Assertions
 
-[← Back to README](../README.md)
+`AssertionsBuilder` (Scala) and `Assertions` (Java and Kotlin) load
+non-functional requirement (NFR) latency and error-rate assertions from a YAML
+file using `assertionFromYaml`.
 
-> **Deprecated since v1.18.0.** `assertionFromYaml` and `AssertionBuilderException` are slated for removal no earlier than
-> the next major release (**2.0.0+**, [milestone](https://github.com/galax-io/gatling-picatinny/milestone/27)) as part of a broader assertions API redesign.
-> The API still works today — no action required now. Watch the CHANGELOG for the replacement.
-> See [Migration Guide → Deprecations](migration.md#deprecations) for details.
+<!-- prettier-ignore -->
+> [!WARNING]
+> `assertionFromYaml` and `AssertionBuilderException` are deprecated since
+> `v1.18.0` and will not be removed before major version `2.0.0`. For new
+> projects, evaluate [OpenNFR assertions](opennfr.md). See
+> [Migration guide](migration.md#deprecations) for deprecation status.
 
-Load NFR (non-functional requirements) assertion configs from YAML files.
+## Import `assertionFromYaml`
 
-## Import
+Import the assertion builder for your simulation language.
+
+Scala:
 
 ```scala
 import org.galaxio.gatling.assertions.AssertionsBuilder.assertionFromYaml
 ```
 
-Java / Kotlin:
+Java:
 
 ```java
 import static org.galaxio.gatling.javaapi.Assertions.assertionFromYaml;
 ```
 
-## Supported requirements
+Kotlin:
 
-| Requirement | YAML key |
-|---|---|
-| 99th percentile of responseTime | `99 перцентиль времени выполнения` |
-| 95th percentile of responseTime | `95 перцентиль времени выполнения` |
-| 75th percentile of responseTime | `75 перцентиль времени выполнения` |
-| 50th percentile of responseTime | `50 перцентиль времени выполнения` |
-| Percent of failed requests | `Процент ошибок` |
-| Maximum responseTime | `Максимальное время выполнения` |
+```kotlin
+import org.galaxio.gatling.javaapi.Assertions.assertionFromYaml
+```
 
-## NFR YAML format
+## Supported requirements and YAML format
+
+The YAML loader reads a top-level `nfr` list where each entry specifies a
+Russian `key` and a `value` map of target paths (`all` for global, or
+`Group / Request` segments separated by `" / "`) to string thresholds.
+
+| Requirement | YAML key | Threshold type |
+|---|---|---|
+| 99th percentile response time (ms) | `99 перцентиль времени выполнения` | Integer |
+| 95th percentile response time (ms) | `95 перцентиль времени выполнения` | Integer |
+| 75th percentile response time (ms) | `75 перцентиль времени выполнения` | Integer |
+| 50th percentile response time (ms) | `50 перцентиль времени выполнения` | Integer |
+| Maximum response time (ms) | `Максимальное время выполнения` | Integer |
+| Failed requests percentage | `Процент ошибок` | Decimal (`Double`) |
+
+Create an NFR YAML file such as `src/test/resources/nfr.yml`:
 
 ```yaml
 nfr:
@@ -51,17 +67,24 @@ nfr:
       all: '2000'
 ```
 
-## Usage
+Unrecognized `key` entries log a warning and are skipped. Non-numeric thresholds
+fail fast with `IllegalArgumentException` in Scala or `AssertionBuilderException`
+in Java and Kotlin.
+
+## Pass assertions to `setUp`
+
+Pass the result of `assertionFromYaml` directly to Gatling's `.assertions(...)`
+method.
 
 Scala:
 
 ```scala
-class test extends Simulation {
+import io.gatling.core.Predef._
+import org.galaxio.gatling.assertions.AssertionsBuilder.assertionFromYaml
 
+class NfrSimulation extends Simulation {
   setUp(
-    scn.inject(
-      atOnceUsers(10)
-    ).protocols(httpProtocol)
+    scn.inject(atOnceUsers(10)).protocols(httpProtocol),
   ).maxDuration(10)
     .assertions(assertionFromYaml("src/test/resources/nfr.yml"))
 }
@@ -70,17 +93,15 @@ class test extends Simulation {
 Java:
 
 ```java
-import static org.galaxio.gatling.javaapi.Assertions.assertionFromYaml;
 import static io.gatling.javaapi.core.CoreDsl.atOnceUsers;
+import static org.galaxio.gatling.javaapi.Assertions.assertionFromYaml;
 
 import io.gatling.javaapi.core.Simulation;
 
-public class TestSimulation extends Simulation {
-  public TestSimulation() {
+public class NfrSimulation extends Simulation {
+  public NfrSimulation() {
     setUp(
-      scn.injectOpen(
-        atOnceUsers(10)
-      ).protocols(httpProtocol)
+      scn.injectOpen(atOnceUsers(10)).protocols(httpProtocol)
     ).maxDuration(10)
      .assertions(assertionFromYaml("src/test/resources/nfr.yml"));
   }
@@ -90,18 +111,24 @@ public class TestSimulation extends Simulation {
 Kotlin:
 
 ```kotlin
-import org.galaxio.gatling.javaapi.Assertions.assertionFromYaml
-import io.gatling.javaapi.core.Simulation
 import io.gatling.javaapi.core.CoreDsl.atOnceUsers
+import io.gatling.javaapi.core.Simulation
+import org.galaxio.gatling.javaapi.Assertions.assertionFromYaml
 
-class TestSimulation : Simulation() {
+class NfrSimulation : Simulation() {
   init {
     setUp(
-      scn.injectOpen(
-        atOnceUsers(10)
-      ).protocols(httpProtocol)
+      scn.injectOpen(atOnceUsers(10)).protocols(httpProtocol),
     ).maxDuration(10)
       .assertions(assertionFromYaml("src/test/resources/nfr.yml"))
   }
 }
 ```
+
+## Next steps
+
+Continue with the replacement assertions API or check the deprecation policy:
+
+- Migrate to tool-agnostic requirement sets in [OpenNFR assertions](opennfr.md).
+- Review the project deprecation schedule in
+  [Migration guide](migration.md#deprecations).

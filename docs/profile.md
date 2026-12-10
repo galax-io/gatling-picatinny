@@ -1,22 +1,129 @@
 # Profile
 
-[← Back to README](../README.md)
+Gatling Picatinny loads weighted HTTP request mixes from configuration files
+and converts them into Gatling `randomSwitch` scenarios. It provides
+`ProfileBuilderNew` for v2 YAML manifests across Scala, Java, and Kotlin, plus
+the legacy `ProfileBuilder` for v1 HOCON or YAML files in Scala.
 
-Load test profiles from HOCON or YAML files. Common traits to create profiles for any protocol; HTTP profile as a built-in example.
+## V2 YAML profiles with `ProfileBuilderNew`
 
-## Import
+`ProfileBuilderNew` reads a Kubernetes-style `PerformanceTestProfiles` YAML
+manifest containing one or more named HTTP profiles, converts each request's
+`intensity` (supporting `rps`, `rpm`, and `rph`) into relative switch weights,
+and builds a Gatling `ScenarioBuilder`.
 
-Common base import (covers both `ProfileBuilder` and `ProfileBuilderNew`):
+Define a profile manifest inside your project directory, for example
+`src/test/resources/profile.yml`:
 
-```scala
-import org.galaxio.gatling.profile._
+```yaml
+apiVersion: link.ru/v1alpha1
+kind: PerformanceTestProfiles
+metadata:
+  name: performance-test-profile
+  description: performance test profile
+spec:
+  profiles:
+    - name: maxPerf
+      period: 10.05.2022 - 20.05.2022
+      protocol: http
+      profile:
+        - request: create-order
+          intensity: 100 rph
+          groups: ["Orders"]
+          params:
+            method: POST
+            path: /api/orders
+            headers:
+              - 'Content-Type: application/json'
+              - 'Connection: keep-alive'
+            body: '{"item": "book"}'
+        - request: get-order
+          intensity: 200 rph
+          groups: ["Orders", "Read"]
+          params:
+            method: GET
+            path: /api/orders/1
 ```
 
-The legacy v1 (PureConfig) path needs two more imports — `org.galaxio.gatling.profile.http._` (brings `HttpProfileConfig` and the required `ConfigReader[HttpMethodConfig]` implicit into scope) and `pureconfig.generic.auto._`. They are shown in its example below.
+Optional request fields are `groups`, `headers`, and `body`. Missing required
+fields, unknown profile names, malformed headers (any entry not formatted as
+`Name: Value`), and paths that are absolute or traverse outside the working
+directory (`user.dir`) throw `ProfileBuilderException` (or
+`NoSuchElementException` for an unknown profile name in Scala).
 
-## Legacy profile (v1 HOCON/YAML)
+Load the YAML file and convert the selected profile into a Gatling scenario.
 
-HOCON:
+Scala:
+
+```scala
+import io.gatling.core.Predef._
+import org.galaxio.gatling.profile.ProfileBuilderNew
+
+class ProfileSimulation extends Simulation {
+  val scn = ProfileBuilderNew
+    .buildFromYaml("src/test/resources/profile.yml")
+    .selectProfile("maxPerf")
+    .toRandomScenario
+
+  setUp(
+    scn.inject(atOnceUsers(10)).protocols(httpProtocol),
+  ).maxDuration(10)
+}
+```
+
+Java:
+
+```java
+import io.gatling.javaapi.core.ScenarioBuilder;
+import io.gatling.javaapi.core.Simulation;
+import org.galaxio.gatling.javaapi.profile.ProfileBuilderNew;
+
+import static io.gatling.javaapi.core.CoreDsl.atOnceUsers;
+
+public class ProfileSimulation extends Simulation {
+  public static ScenarioBuilder scn = ProfileBuilderNew
+      .buildFromYaml("src/test/resources/profile.yml")
+      .selectProfile("maxPerf")
+      .toRandomScenario();
+
+  {
+    setUp(
+        scn.injectOpen(atOnceUsers(1))
+    ).protocols(httpProtocol);
+  }
+}
+```
+
+Kotlin:
+
+```kotlin
+import io.gatling.javaapi.core.CoreDsl.atOnceUsers
+import io.gatling.javaapi.core.ScenarioBuilder
+import io.gatling.javaapi.core.Simulation
+import org.galaxio.gatling.javaapi.profile.ProfileBuilderNew
+
+class ProfileSimulation : Simulation() {
+  val scn: ScenarioBuilder = ProfileBuilderNew
+    .buildFromYaml("src/test/resources/profile.yml")
+    .selectProfile("maxPerf")
+    .toRandomScenario()
+
+  init {
+    setUp(
+      scn.injectOpen(atOnceUsers(1)),
+    ).protocols(httpProtocol)
+  }
+}
+```
+
+## V1 HOCON and YAML profiles with `ProfileBuilder`
+
+`ProfileBuilder[HttpProfileConfig]` is a Scala-only PureConfig loader supporting
+both `.conf` (HOCON via `buildFromConf`) and `.yml` (YAML via `buildFromYaml`).
+You can also extend the `ProfileConfig` and `RequestConfig` traits to model
+custom non-HTTP protocols.
+
+HOCON (`profile.conf`):
 
 ```hocon
 {
@@ -33,13 +140,13 @@ HOCON:
       url: "http://test.url"
       probability: 50.0
       method: post
-      body: "{\"a\": \"1\"}"
+      body: "{\"id\": \"1\"}"
     }
   ]
 }
 ```
 
-YAML:
+YAML (`profile.yml`):
 
 ```yaml
 name: test-profile
@@ -52,123 +159,36 @@ profile:
     url: "http://test.url"
     probability: 50
     method: post
-    body: "{\"a\": \"1\"}"
+    body: "{\"id\": \"1\"}"
 ```
 
-Scala simulation:
+Load the v1 config with `org.galaxio.gatling.profile._`,
+`org.galaxio.gatling.profile.http._`, and `pureconfig.generic.auto._` in scope:
 
 ```scala
+import io.gatling.core.Predef._
+import org.galaxio.gatling.config.SimulationConfig._
 import org.galaxio.gatling.profile._
 import org.galaxio.gatling.profile.http._
 import pureconfig.generic.auto._
 
-class test extends Simulation {
-  val profileConfigName = "profile.yml"
-  val someTestPlan = constantUsersPerSec(intensity) during stageDuration
+class LegacyProfileSimulation extends Simulation {
   val httpProtocol = http.baseUrl(baseUrl)
-  val config: HttpProfileConfig = new ProfileBuilder[HttpProfileConfig].buildFromYaml(profileConfigName)
-  val scn: ScenarioBuilder = config.toRandomScenario
+  val config: HttpProfileConfig =
+    new ProfileBuilder[HttpProfileConfig].buildFromYaml("src/test/resources/profile.yml")
+  val scn = config.toRandomScenario
 
   setUp(
-    scn.inject(
-      atOnceUsers(10)
-    ).protocols(httpProtocol)
+    scn.inject(atOnceUsers(10)).protocols(httpProtocol),
   ).maxDuration(10)
 }
 ```
 
-## New-style profile (v2 YAML)
+## Next steps
 
-```yaml
-apiVersion: link.ru/v1alpha1
-kind: PerformanceTestProfiles
-metadata:
-  name: performance-test-profile
-  description: performance test profile
-spec:
-  profiles:
-    - name: maxPerf
-      period: 10.05.2022 - 20.05.2022
-      protocol: http
-      profile:
-        - request: request-1
-          intensity: 100 rph
-          groups: ["Group1"]
-          params:
-            method: POST
-            path: /test/a
-            headers:
-              - 'Content-Type: application/json'
-              - 'Connection: keep-alive'
-            body: '{"a": "b"}'
-        - request: request-2
-          intensity: 200 rph
-          groups: ["Group1", "Group2"]
-          params:
-            method: GET
-            path: /test/b
-            body: '{"c": "d"}'
-        - request: request-3
-          intensity: 200 rph
-          groups: [ "Group1", "Group2" ]
-          params:
-            method: GET
-            path: /test/c
-            body: '{"e": "f"}'
-```
+Pair weighted profiles with shared configuration and NFR assertions:
 
-Optional fields: `groups`, `headers`, `body`. Missing required fields throw an exception.
-
-Scala:
-
-```scala
-class Debug extends Simulation {
-  val pathToProfile = "path/to/profile.yml"
-  val scn = ProfileBuilderNew.buildFromYaml(pathToProfile).selectProfile("maxPerf").toRandomScenario
-
-  setUp(
-    scn.inject(
-      atOnceUsers(10)
-    ).protocols(httpProtocol)
-  ).maxDuration(10)
-}
-```
-
-Java:
-
-```java
-import org.galaxio.gatling.javaapi.profile.ProfileBuilderNew;
-
-public class Debug extends Simulation {
-
-  public static ScenarioBuilder scn = ProfileBuilderNew
-          .buildFromYaml("path/to/profile.yml")
-          .selectProfile("maxPerf")
-          .toRandomScenario();
-
-  {
-    setUp(
-            scn.injectOpen(atOnceUsers(1))
-    ).protocols(httpProtocol);
-  }
-}
-```
-
-Kotlin:
-
-```kotlin
-import org.galaxio.gatling.javaapi.profile.ProfileBuilderNew
-
-class Debug : Simulation() {
-  val scn: ScenarioBuilder = ProfileBuilderNew
-    .buildFromYaml("path/to/profile.yml")
-    .selectProfile("maxPerf")
-    .toRandomScenario()
-
-  init {
-    setUp(
-      scn.injectOpen(atOnceUsers(1)),
-    ).protocols(httpProtocol)
-  }
-}
-```
+- Configure shared `baseUrl` and `intensity` parameters in
+  [Configuration](configuration.md).
+- Assert latency targets against profile requests in
+  [OpenNFR assertions](opennfr.md).

@@ -1,27 +1,19 @@
-# Logging & Secret Masking
+# Logging and secret masking
 
-## Contents
+Gatling Picatinny emits all configuration, startup banner, and diagnostic
+output through SLF4J (`scala-logging`) and ships no `logback.xml` on its
+classpath. You control log routing, formatting, and additional redaction rules
+from your own project.
 
-- [Recommended configuration](#recommended-configuration)
-- [Overriding / suppressing output](#overriding--suppressing-output)
-- [Secret masking](#secret-masking)
-  - [Adding project-specific sensitive keys](#adding-project-specific-sensitive-keys)
-- [Migration — upgrading to 1.23.0](#migration--upgrading-to-1230)
-- [Startup banner & diagnostics (usage)](#startup-banner--diagnostics-usage)
+## Recommended `logback.xml` configuration
 
-Picatinny logs through **SLF4J** (via `scala-logging`). It deliberately ships **no** `logback.xml` on its
-main/compile classpath — a published library must not impose a logging backend or auto-discovered config on
-consumers (it would collide with your own `logback.xml`, "Resource [logback.xml] occurs multiple times on the
-classpath", with non-deterministic first-match wins). You stay in full control of logging configuration.
+Gatling Picatinny writes the startup banner and JVM diagnostics as single log
+events under the `org.galaxio.gatling.diagnostics` logger. Binding that logger
+to a bare `%msg%n` console appender with `additivity="false"` keeps the ASCII
+chart aligned without timestamps or level prefixes while preserving standard
+formatting on all other logs.
 
-## Recommended configuration
-
-Picatinny's startup banner and diagnostics are emitted through SLF4J as a **single log event** per block, under the
-logger category `org.galaxio.gatling.diagnostics`. To keep the ASCII banner aligned (no per-line timestamp/level
-prefix) while keeping ordinary logs prefixed, bind that category to a bare `%msg%n` appender with
-`additivity="false"`.
-
-Copy this into your project's `src/test/resources/logback.xml` (Gatling simulations run in the test scope):
+Add `src/test/resources/logback.xml` to your test project:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -49,126 +41,77 @@ Copy this into your project's `src/test/resources/logback.xml` (Gatling simulati
 </configuration>
 ```
 
-The canonical, runnable copy of this file lives in the example overlay:
+You can inspect the runnable copy of this file in
 [`examples/scala-sbt-example/src/test/resources/logback.xml`](../examples/scala-sbt-example/src/test/resources/logback.xml).
 
-## Overriding / suppressing output
+## Toggle banner and diagnostics output
 
-- **Turn the banner / diagnostics on or off — the canonical way:** the Picatinny flags
-  `picatinny.startup.banner.enabled` (default `true`) and `picatinny.diagnostics.enabled` (default `false`), set in
-  `simulation.conf` or overridden with `-Dpicatinny.startup.banner.enabled=false`. Use these — not the logging level — to
-  toggle output.
-- **Backend-level control (only if you don't own the simulation config):** set the `org.galaxio.gatling.diagnostics`
-  logger level (`INFO` shows, `OFF`/`WARN` hides), or point at another file with `-Dlogback.configurationFile=…`. A
-  `logback-test.xml` on the test classpath wins over `logback.xml`.
+Use Gatling Picatinny's configuration flags to enable or suppress banner and
+diagnostics emission instead of altering logger levels.
+
+| Property | Default | Controls |
+|---|---|---|
+| `picatinny.startup.banner.enabled` | `true` | Startup workload banner |
+| `picatinny.diagnostics.enabled` | `false` | JVM and runtime diagnostics block |
+
+Set these flags in `simulation.conf` or override them on the command line:
+
+```bash
+sbt -Dpicatinny.startup.banner.enabled=false -Dpicatinny.diagnostics.enabled=true 'Gatling/testOnly *'
+```
+
+If you don't control `simulation.conf`, you can suppress output at the logging
+backend level by setting `org.galaxio.gatling.diagnostics` to `OFF` or `WARN`, or
+by passing `-Dlogback.configurationFile=...`. A `logback-test.xml` file on the
+test classpath takes precedence over `logback.xml`.
 
 ## Secret masking
 
-Picatinny redacts secrets at every log/print/exception sink. A value is masked when its key's **last path segment**
-matches a sensitive term (whole-word / suffix-run match, not raw substring): `password`, `secret`, `token`,
-`apiKey`, `clientSecret`, `bearer`, `authorization`, `passphrase`, `privateKey`, `accessKey`, `credential`, and
-their case/`_`/`-` variants. Non-secret identifiers like `roleId` and benign compounds like `tokenBucketSize` stay
-visible. JWT signing keys never print their material (`StringSecret(******)`), and URLs have their `user:password@`
-userinfo stripped before logging.
+Gatling Picatinny redacts secrets at every config log, diagnostics print, and
+exception sink using `ConfigValueMasking`. Sensitivity is evaluated on the key's
+**last path segment** across camelCase, snake_case, and kebab-case word
+boundaries rather than raw substring matching.
 
-### Adding project-specific sensitive keys
+Redaction covers these cases:
 
-The term list is the built-in floor **merged** with your own (you can only ADD, never remove a built-in):
+- **Built-in secret words:** `password`, `passwd`, `pwd`, `secret`, `token`,
+  `credential`, `credentials`, `passphrase`, `authorization`, `bearer`,
+  `apiKey`, `privateKey`, `clientSecret`, `accessKey`, and `secretKey` (plus
+  separator-less suffixes such as `dbpassword` or `accesstoken`).
+- **Benign structural compounds left visible:** Keys whose secret word is
+  followed by a metadata noun such as `bucket`, `size`, `count`, `limit`,
+  `length`, `timeout`, `ttl`, `interval`, `expiry`, `rotation`, or `age` (for
+  example, `tokenBucketSize` or `passwordLength`), as well as non-matching words
+  like `secretariat`, `apiKeyboard`, and `roleId`.
+- **Nested config blocks:** Every leaf in a `Config` block is printed and
+  masked individually by its own leaf path.
+- **URLs and JVM arguments:** `baseUrl` values strip `user:password@` userinfo
+  before logging, and `Diagnostics` redacts values of `-Dkey=value` or
+  `-Dkey:value` JVM flags when `key` is sensitive.
+- **JWT signing keys:** `StringSecret` and `AsymmetricKey` render as
+  `StringSecret(******)` and `AsymmetricKey(******)`.
+
+### Add project-specific sensitive keys
+
+You can extend the built-in term set in `simulation.conf` under
+`picatinny.redaction`. User-supplied terms are merged with the built-in floor so
+built-in protections cannot be removed.
 
 ```hocon
 picatinny.redaction {
   additionalSensitiveKeys = ["myCorpToken", "internalPass"]
-  replacement = "******"   # optional; defaults to ******
+  replacement = "******"   # optional; defaults to "******"
 }
 ```
 
-## Migration — upgrading to 1.23.0
+## Startup banner and diagnostics
 
-> Part of the project-wide [migration guide](migration.md) (all spec-kit releases, with before/after code).
+Call `Utility.banner(...)` and `Utility.diagnostics()` from your simulation
+class. Pass the same Gatling open or closed injection steps you pass to
+`inject` or `injectOpen` so the banner parses the real injection profile; call
+`Utility.banner()` with no arguments to fall back to `simulation.conf`.
 
-1.23.0 hardens secret handling. These are the consumer-visible behavior changes and how to adapt.
-
-### Banner & diagnostics now go through SLF4J (not `stdout`)
-
-`Utility.banner(...)` / `Utility.diagnostics()` previously wrote with `println`. They now emit a single
-`logger.info` event under `org.galaxio.gatling.diagnostics`.
-
-- **If you saw the banner on `stdout` with no logging config**: add the [recommended configuration](#recommended-configuration)
-  so the banner renders (prefix-free) again. Without any logging config it may be filtered by your backend's default level.
-- **If you grep/parse `stdout` in CI for the banner**: switch to capturing the logging output, or point the
-  `org.galaxio.gatling.diagnostics` category at a file/console appender.
-- The existing `picatinny.startup.banner.enabled` / `picatinny.diagnostics.enabled` flags still gate emission — no change.
-
-### The library no longer ships a `logback.xml`
-
-If you relied (knowingly or not) on a logging config arriving transitively from picatinny, **add your own** (copy the
-[recommended snippet](#recommended-configuration)). This removes the `Resource [logback.xml] occurs multiple times on the
-classpath` warning when your app already has one.
-
-### Masking is now whole-word, not substring
-
-Old behavior masked any key whose path **contained** a sensitive token. New behavior matches on the key's **last path
-segment** by whole word / compound run. Net differences you may notice in logs:
-
-| Key | Before (≤1.22) | After (1.23.0) |
-|-----|----------------|----------------|
-| `tokenBucketSize`, `apiKeyboard`, `secretariat` | masked (false positive) | **visible** |
-| `passwordHash`, `tokenValue`, `secret_id` | visible (missed) | **masked** |
-| `roleId`, `roleIdPrefix` | visible | visible (unchanged) |
-| `db.password`, `apiKey`, `clientSecret` | masked | masked (unchanged) |
-
-If a project-specific key now logs in clear (or you want a previously-visible one masked), add it under
-[`picatinny.redaction.additionalSensitiveKeys`](#adding-project-specific-sensitive-keys) — the built-in floor can only
-be extended, never weakened.
-
-### New (optional) config surface
-
-`picatinny.redaction.{additionalSensitiveKeys, replacement}` is additive and optional — no action needed unless you want
-to extend masking. Absent block = built-in defaults.
-
-## Startup banner & diagnostics (usage)
-
-Picatinny provides explicit utility methods for startup output. Put them where it makes sense for your project: in a
-simulation class, a shared package object, or another project bootstrap point. Output goes through SLF4J under
-`org.galaxio.gatling.diagnostics` — see [Recommended configuration](#recommended-configuration) to render it.
-
-Default behavior:
-
-```hocon
-picatinny.startup.banner.enabled = true
-picatinny.diagnostics.enabled = false
-```
-
-Disable the banner for quiet runs:
-
-```bash
--Dpicatinny.startup.banner.enabled=false
-```
-
-Enable JVM/runtime diagnostics when you need extra debug information:
-
-```bash
--Dpicatinny.diagnostics.enabled=true
-```
-
-Pass the same Gatling injection steps to `Utility.banner(...)` that you pass to `inject`/`injectOpen`. The banner parses
-the actual injector objects and renders the effective workload. If no injectors are passed, it falls back to
-`simulation.conf`.
-
-Example `simulation.conf`:
-
-```hocon
-baseUrl = "http://localhost"
-intensity = "60 rpm"
-stagesNumber = 2
-rampDuration = 1 minute
-stageDuration = 5 minutes
-
-picatinny.startup.banner.enabled = true
-picatinny.diagnostics.enabled = false
-```
-
-Scala usage:
+Scala:
 
 ```scala
 import io.gatling.core.Predef._
@@ -190,7 +133,7 @@ class Stability extends Simulation {
 }
 ```
 
-Java usage:
+Java:
 
 ```java
 import io.gatling.javaapi.core.OpenInjectionStep;
@@ -215,7 +158,7 @@ public final class Stability extends Simulation {
 }
 ```
 
-Kotlin usage:
+Kotlin:
 
 ```kotlin
 import io.gatling.javaapi.core.CoreDsl.constantUsersPerSec
@@ -240,7 +183,8 @@ class Stability : Simulation() {
 }
 ```
 
-Startup output:
+When enabled, `Utility.banner(...)` renders the simulation name, redacted base
+URL, workload summary, timeline, and an ASCII chart:
 
 ```text
 ================================================================================
@@ -277,3 +221,26 @@ Startup output:
 ================================================================================
 ```
 
+## Migration from 1.22.x and earlier to 1.23.0+
+
+Version `1.23.0` introduced SLF4J banner emission, removed the bundled
+`logback.xml`, and switched secret masking from substring matching to whole-word
+segment matching.
+
+| Behavior | Before (`<= 1.22.x`) | Current (`1.23.0+`) |
+|---|---|---|
+| Banner and diagnostics sink | `println` to `stdout` | `logger.info` under `org.galaxio.gatling.diagnostics` |
+| Bundled `logback.xml` | Shipped inside library jar | Removed; configure `src/test/resources/logback.xml` in your project |
+| `tokenBucketSize`, `apiKeyboard`, `secretariat` | Masked (substring match) | Visible (whole-word / benign-tail rule) |
+| `passwordHash`, `tokenValue`, `secret_id` | Visible (missed) | Masked |
+
+For full upgrade guidance across releases, see the
+[Migration guide](migration.md).
+
+## Next steps
+
+Configure workload parameters or inspect a complete runnable `logback.xml`:
+
+- Review all config getters and workload defaults in
+  [Configuration](configuration.md).
+- Inspect the working logging setup in [Examples and testing](examples.md).

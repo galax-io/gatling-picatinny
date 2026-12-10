@@ -1,67 +1,127 @@
 # Transactions
 
-[← Back to README](../README.md)
+Transactions let you measure the total duration of a multi-step action chain
+(including Gatling `pause` durations) under a single named metric. Unlike
+Gatling groups, which exclude pauses by default, a transaction records elapsed
+time from `startTransaction` to `endTransaction`.
 
-`startTransaction`/`endTransaction` syntax for Gatling scenarios. A transaction is a union of actions that measures summary response time including pauses — unlike groups, which exclude pauses. You can also pass an explicit `stopTime` (epoch millis) via `endTransaction(name, stopTime)`.
+<!-- prettier-ignore -->
+> [!IMPORTANT]
+> Your simulation class must extend `SimulationWithTransactions` instead of
+> Gatling's `Simulation`. Calling `startTransaction` or `endTransaction` on a
+> plain `Simulation` fails because `TransactionsProtocol` is injected by
+> `SimulationWithTransactions.setUp`.
 
-Requires Gatling 3.13.x. Your simulation must extend `SimulationWithTransactions` instead of `Simulation`.
+## Import transactions
 
-## Import
+Import the transaction DSL and base simulation class for your language.
+
+Scala:
 
 ```scala
 import org.galaxio.gatling.transactions.Predef._
 ```
 
-## Usage
-
-Scala:
-
-```scala
-exec(Actions.createEntity())
-  .startTransaction("transaction1")
-  .doWhile(_ ("i").as[Int] < 10)(
-    feed(feeder)
-      .exec(Actions.insertTest())
-      .pause(2)
-      .exec(Actions.selectTest)
-  )
-  .endTransaction("transaction1")
-  .exec(Actions.batchTest)
-  .exec(Actions.selectAfterBatch)
-```
-
 Java:
 
 ```java
-exec(Actions.createEntity())
-  .exec(startTransaction("transaction1"))
-  .exec(Actions.insertTest())
-  .pause(2)
-  .exec(Actions.selectTest)
-  .exec(endTransaction("transaction1"))
-  .exec(Actions.batchTest)
-  .exec(Actions.selectAfterBatch)
+import org.galaxio.gatling.javaapi.SimulationWithTransactions;
+import static org.galaxio.gatling.javaapi.Transactions.*;
 ```
 
 Kotlin:
 
 ```kotlin
-exec(Actions.createEntity())
-  .exec(startTransaction("transaction1"))
-  .exec(Actions.insertTest())
-  .pause(2)
-  .exec(Actions.selectTest)
-  .exec(endTransaction("transaction1"))
-  .exec(Actions.batchTest)
-  .exec(Actions.selectAfterBatch)
+import org.galaxio.gatling.javaapi.SimulationWithTransactions
+import org.galaxio.gatling.javaapi.Transactions.*
 ```
 
-## Full simulation example
+## Track a transaction in a scenario
 
-For a complete, runnable simulation that extends `SimulationWithTransactions` and wires `startTransaction`/`endTransaction` into real HTTP traffic, see the example overlays (the `Debug` simulation in each; the Scala overlay also has a dedicated `TransactionScenario`):
+Start and end a transaction with matching names. Both `startTransaction` and
+`endTransaction` accept Gatling EL expressions in the transaction name, and
+`endTransaction` accepts an optional explicit `stopTime` (epoch milliseconds) if
+you need to close a transaction at a custom timestamp.
 
-- Scala — [Debug.scala](../examples/scala-sbt-example/src/test/scala/org/galaxio/performance/picatinny/Debug.scala) · [TransactionScenario.scala](../examples/scala-sbt-example/src/test/scala/org/galaxio/performance/picatinny/scenarios/TransactionScenario.scala)
-- Java — [Debug.java](../examples/java-maven-example/src/test/java/org/galaxio/performance/picatinny/Debug.java)
-- Kotlin — [Debug.kt](../examples/kotlin-gradle-example/src/gatling/kotlin/org/galaxio/performance/picatinny/Debug.kt)
+Scala:
 
-See [Examples & Testing](examples.md) for how to generate and run them.
+```scala
+class CheckoutSimulation extends SimulationWithTransactions {
+  val scn = scenario("Checkout")
+    .exec(Actions.createEntity())
+    .startTransaction("checkout")
+    .doWhile(_("i").as[Int] < 10)(
+      feed(feeder)
+        .exec(Actions.insertTest())
+        .pause(2)
+        .exec(Actions.selectTest()),
+    )
+    .endTransaction("checkout")
+    .exec(Actions.batchTest())
+}
+```
+
+Java:
+
+```java
+public final class CheckoutSimulation extends SimulationWithTransactions {
+    {
+        var scn = scenario("Checkout")
+            .exec(Actions.createEntity())
+            .exec(startTransaction("checkout"))
+            .exec(Actions.insertTest())
+            .pause(2)
+            .exec(Actions.selectTest())
+            .exec(endTransaction("checkout"))
+            .exec(Actions.batchTest());
+
+        setUp(scn.injectOpen(atOnceUsers(1))).protocols(httpProtocol);
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+class CheckoutSimulation : SimulationWithTransactions() {
+    init {
+        val scn = scenario("Checkout")
+            .exec(Actions.createEntity())
+            .exec(startTransaction("checkout"))
+            .exec(Actions.insertTest())
+            .pause(2)
+            .exec(Actions.selectTest())
+            .exec(endTransaction("checkout"))
+            .exec(Actions.batchTest())
+
+        setUp(scn.injectOpen(atOnceUsers(1))).protocols(httpProtocol)
+    }
+}
+```
+
+`SimulationWithTransactions` also exposes overridable `before()` and `after()`
+lifecycle methods (`override def after(): Unit` in Scala, `public void after()`
+in Java, `override fun after()` in Kotlin).
+
+## Full runnable simulations
+
+You can review complete simulations extending `SimulationWithTransactions` in
+the example projects:
+
+- Scala:
+  [`Debug.scala`](../examples/scala-sbt-example/src/test/scala/org/galaxio/performance/picatinny/Debug.scala)
+  and
+  [`TransactionScenario.scala`](../examples/scala-sbt-example/src/test/scala/org/galaxio/performance/picatinny/scenarios/TransactionScenario.scala)
+- Java:
+  [`Debug.java`](../examples/java-maven-example/src/test/java/org/galaxio/performance/picatinny/Debug.java)
+- Kotlin:
+  [`Debug.kt`](../examples/kotlin-gradle-example/src/gatling/kotlin/org/galaxio/performance/picatinny/Debug.kt)
+
+## Next steps
+
+Run the example simulations or add automated pass/fail assertions:
+
+- Learn how to generate and run the example simulations in
+  [Examples and testing](examples.md).
+- Assert percentile and error-rate budgets on your scenarios in
+  [OpenNFR assertions](opennfr.md).

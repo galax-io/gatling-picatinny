@@ -1,84 +1,110 @@
 # Redis
 
-[← Back to README](../README.md)
+Gatling Picatinny provides Gatling scenario actions for Redis commands so
+virtual users can read, update, and clean up test state during a simulation.
+These actions aren't intended for load testing Redis itself.
 
-Use Redis commands as Gatling scenario actions. Not intended for load testing of Redis itself.
+## Import the Redis client pool
 
-## Features
+Import the Scala implicit operations or the Java and Kotlin wrapper class.
 
-- 33 Redis commands across 6 data types (Strings, Hashes, Lists, Sets, Keys, Counters)
-- Save command results to Gatling session with `.saveAs("variable")`
-- Custom request names for statistics with `.requestName("name")`
-- Gatling EL expressions in keys and values
-
-> Methods are not counted in Gatling statistics by default. Use `.requestName("name")` to track them.
-
-## Import
-
-**Scala:**
+Scala:
 
 ```scala
 import com.redis.RedisClientPool
 import org.galaxio.gatling.redis.RedisActionBuilder._
 ```
 
-**Java:**
+Java:
 
 ```java
 import org.galaxio.gatling.javaapi.redis.RedisClientPoolJava;
 ```
 
-**Kotlin:**
+Kotlin:
 
 ```kotlin
 import org.galaxio.gatling.javaapi.redis.RedisClientPoolJava
 ```
 
-## Usage
+## Create a pool and execute commands
 
-Create `RedisClientPool`:
+Instantiate a connection pool and chain Redis commands inside `exec(...)`.
+`RedisClientPoolJava` accepts `(host, port)`, an
+`io.gatling.javaapi.redis.RedisClientPool`, or a `com.redis.RedisClientPool`.
 
-**Scala:**
+Scala:
 
 ```scala
 val redisPool = new RedisClientPool("localhost", 6379)
+
+val scn = scenario("Redis flow")
+  .exec(redisPool.SET("user:#{id}", "active"))
+  .exec(redisPool.GET("user:#{id}").saveAs("userStatus").requestName("redis-get-user"))
+  .exec(redisPool.DEL("user:#{id}"))
 ```
 
-**Java:**
+Java:
 
 ```java
 RedisClientPoolJava redisPool = new RedisClientPoolJava("localhost", 6379);
+
+ChainBuilder chain = exec(redisPool.SET("user:#{id}", "active"))
+    .exec(redisPool.GET("user:#{id}").saveAs("userStatus").requestName("redis-get-user"))
+    .exec(redisPool.DEL("user:#{id}"));
 ```
 
-**Kotlin:**
+Kotlin:
 
 ```kotlin
 val redisPool = RedisClientPoolJava("localhost", 6379)
+
+val chain = exec(redisPool.SET("user:#{id}", "active"))
+    .exec(redisPool.GET("user:#{id}").saveAs("userStatus").requestName("redis-get-user"))
+    .exec(redisPool.DEL("user:#{id}"))
 ```
 
-Add Redis commands to your scenario chain:
+<!-- prettier-ignore -->
+> [!NOTE]
+> Redis commands aren't recorded in Gatling request statistics by default.
+> Chain `.requestName("name")` on any generic command to report its timing in
+> Gatling stats, and `.saveAs("var")` to store the return value in the session.
 
-**Scala / Java / Kotlin:**
+## Supported commands
 
-```scala
-.exec(redisPool.SET("key", "value"))
-.exec(redisPool.GET("key").saveAs("result"))
-.exec(redisPool.DEL("key"))
-```
-
-## Available commands
+Gatling Picatinny supports 33 commands across 6 Redis categories. Keys, fields,
+and values support Gatling EL expressions (`#{varName}`).
 
 | Category | Commands |
-|----------|----------|
-| Strings  | `GET`, `SET`, `GETSET`, `SETNX`, `SETEX`, `MGET`, `MSET`* |
+|---|---|
+| Strings | `GET`, `SET`, `GETSET`, `SETNX`, `SETEX`, `MGET`, `MSET`* |
 | Counters | `INCR`, `INCRBY`, `DECR`, `DECRBY` |
-| Hashes   | `HGET`, `HSET`, `HDEL`, `HGETALL`, `HMSET`*, `HMGET` |
-| Lists    | `LPUSH`, `RPUSH`, `LPOP`, `RPOP`, `LRANGE`, `LLEN` |
-| Sets     | `SADD`, `SREM`, `SMEMBERS`, `SISMEMBER`, `SCARD` |
-| Keys     | `EXISTS`, `EXPIRE`, `TTL`, `KEYS`, `DEL` |
+| Hashes | `HGET`, `HSET`, `HDEL`, `HGETALL`, `HMSET`*, `HMGET` |
+| Lists | `LPUSH`, `RPUSH`, `LPOP`, `RPOP`, `LRANGE`, `LLEN` |
+| Sets | `SADD`, `SREM`, `SMEMBERS`, `SISMEMBER`, `SCARD` |
+| Keys | `EXISTS`, `EXPIRE`, `TTL`, `KEYS`, `DEL` |
 
-\* `MSET` and `HMSET` are available only in the Scala API.
+* `MSET` and `HMSET` are available only in the Scala API. Scala also provides
+  typed numeric overloads `setExL`, `incrByL`, `decrByL`, `lRangeI`, and
+  `expireI` taking `Expression[Long]` or `Expression[Int]`.
 
-> `DEL`, `SADD`, and `SREM` are legacy builders: they do **not** support `.saveAs(...)` / `.requestName(...)` — only the generic commands do.
+## Legacy builders and deprecated actions
 
-> **Deprecated:** the standalone action classes `RedisSaddAction`, `RedisSremAction`, and `RedisDelAction` are deprecated (since `picatinny 0.x`) and folded into the generic builder. Prefer `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` / `RedisCommand.Sets.SRem` / `RedisCommand.Keys.Del`. See the Deprecations table in [migration.md](migration.md).
+`DEL`, `SADD`, and `SREM` on `RedisClientPool` and `RedisClientPoolJava` use
+legacy action builders (`RedisDelActionBuilder`, `RedisSaddActionBuilder`, and
+`RedisSremActionBuilder`) to preserve permissive per-key failure behavior and
+don't expose `.saveAs(...)` or `.requestName(...)`.
+
+<!-- prettier-ignore -->
+> [!WARNING]
+> The standalone action classes `RedisDelAction`, `RedisSaddAction`, and
+> `RedisSremAction` are deprecated since `picatinny 0.x`. In custom Scala
+> builders, use `GenericRedisActionBuilder` with `RedisCommand.Keys.Del`,
+> `RedisCommand.Sets.SAdd`, and `RedisCommand.Sets.SRem` instead.
+
+## Next steps
+
+Combine Redis actions with session persistence or check deprecation notes:
+
+- Persist and reload full Gatling session maps in [Storage](storage.md).
+- Review deprecated Redis classes in [Migration guide](migration.md#deprecations).

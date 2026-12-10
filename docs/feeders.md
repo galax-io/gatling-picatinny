@@ -1,16 +1,15 @@
 # Feeders
 
-[← Back to README](../README.md)
+Gatling Picatinny provides standard Gatling feeders built from lazy Faker
+generators (`GeneratedFeeder`), external secret and config sources (`VaultFeeder`,
+`EnvFeeder`, `HttpJsonFeeder`), separated-value parsers
+(`SeparatedValuesFeeder`), and utility feeders (`SequentialFeeder`,
+`CurrentDateFeeder`, `CustomFeeder`).
 
-> The Faker API has a dedicated reference: [faker-api.md](faker-api.md).
+## Faker API feeders
 
-## Overview
-
-Picatinny provides two feeder APIs: the **Faker API** (composable, domain-oriented generators) and the **legacy `Random*Feeder` helpers** (simple one-liner feeders). Both produce standard Gatling feeders. See [docs/faker-api.md](faker-api.md) for the full Faker API reference.
-
-## Faker API
-
-Lazy `Generator[A]` values that compose with `map`/`flatMap` and plug into Gatling via `GeneratedFeeder`.
+For synthetic test data, use `Faker` (Scala) or `FakerApi` (Java and Kotlin)
+with `GeneratedFeeder` to build lazy, composable `Feeder` instances.
 
 Scala:
 
@@ -54,289 +53,262 @@ val users = GeneratedFeeder(
 )
 ```
 
-Enrich existing Gatling feeders (Scala):
+Read the full generator catalog and feeder transformation syntax in
+[Picatinny Faker API](faker-api.md).
 
-```scala
-val enriched = csv("users.csv").circular
-  .withGenerated("traceId", Faker.uuid.string)
-  .withGenerated("sessionPhone", Faker.phone.mobile(Country.AR))
-```
+## HashiCorp Vault feeder
 
-## Legacy feeders
+`VaultFeeder` authenticates against HashiCorp Vault's v1 API (AppRole or static
+token), reads secrets from a KV Secret Engine path, and emits a one-record
+feeder containing the requested keys.
 
-> **Deprecated — migrate to the [Faker API](faker-api.md).** All legacy feeders (the `Random*Feeder` family, `RegexFeeder`) and the legacy `RandomDataGenerators` helpers are superseded by the composable `Faker.*` + `GeneratedFeeder`. They still work for now; see [migration.md](migration.md#deprecations).
+- `vaultUrl`: Vault server URL, for example `"https://vault.example.org"`
+  (plaintext `http://` on non-loopback hosts logs a security warning).
+- `secretPath`: Path to secret data within Vault, for example `"testing/data"`.
+- `roleId` and `secretId`: AppRole credentials (or `vaultToken` with
+  `withToken`).
+- `keys`: List of keys to extract into the record.
+- `timeoutInSeconds`: Optional connect and request timeout in seconds (defaults
+  to `5`).
 
 Scala:
 
 ```scala
-import org.galaxio.gatling.feeders._
+import org.galaxio.gatling.feeders.{DuplicateKeyStrategy, VaultFeeder}
 
-val uuidFeeder   = RandomUUIDFeeder("uuid")
-val phoneFeeder  = RandomPhoneFeeder("phone")
-val stringFeeder = RandomStringFeeder("randomString", 10)
-val panFeeder    = RandomPANFeeder("pan", "421345")
-val innFeeder    = RandomNatITNFeeder("inn")
+val vaultFeeder = VaultFeeder(vaultUrl, secretPath, roleId, secretId, keys)
+
+val tokenFeeder = VaultFeeder.withToken(vaultUrl, secretPath, vaultToken, keys)
+
+val multiPathFeeder = VaultFeeder.fromPaths(
+  vaultUrl = vaultUrl,
+  roleId = roleId,
+  secretId = secretId,
+  paths = List("secret/app" -> List("dbUser"), "secret/api" -> List("apiKey")),
+  onDuplicate = DuplicateKeyStrategy.LastWins,
+)
 ```
 
 Java:
 
 ```java
 import static org.galaxio.gatling.javaapi.Feeders.*;
+import java.util.List;
+import java.util.Map;
 
-var uuidFeeder   = RandomUUIDFeeder("uuid");
-var phoneFeeder  = RandomPhoneFeeder("phone");
-var stringFeeder = RandomStringFeeder("randomString", 10);
-var panFeeder    = RandomPANFeeder("pan", "421345");
-var innFeeder    = RandomNatITNFeeder("inn");
+var vaultFeeder = VaultFeeder(vaultUrl, secretPath, roleId, secretId, keys);
+
+var tokenFeeder = VaultFeederWithToken(vaultUrl, secretPath, vaultToken, keys);
+
+var multiPathFeeder = VaultFeederFromPaths(
+    vaultUrl,
+    roleId,
+    secretId,
+    List.of(
+        Map.entry("secret/app", List.of("dbUser")),
+        Map.entry("secret/api", List.of("apiKey"))
+    ),
+    LAST_WINS
+);
 ```
 
 Kotlin:
 
 ```kotlin
 import org.galaxio.gatling.javaapi.Feeders.*
+import java.util.AbstractMap.SimpleEntry
 
-val uuidFeeder   = RandomUUIDFeeder("uuid")
-val phoneFeeder  = RandomPhoneFeeder("phone")
-val stringFeeder = RandomStringFeeder("randomString", 10)
-val panFeeder    = RandomPANFeeder("pan", "421345")
-val innFeeder    = RandomNatITNFeeder("inn")
+val vaultFeeder = VaultFeeder(vaultUrl, secretPath, roleId, secretId, keys)
+
+val tokenFeeder = VaultFeederWithToken(vaultUrl, secretPath, vaultToken, keys)
+
+val multiPathFeeder = VaultFeederFromPaths(
+    vaultUrl,
+    roleId,
+    secretId,
+    listOf(
+        SimpleEntry("secret/app", listOf("dbUser")),
+        SimpleEntry("secret/api", listOf("apiKey")),
+    ),
+    LAST_WINS,
+)
 ```
 
-## HC Vault feeder
+When merging multiple paths via `fromPaths`, choose a duplicate-key strategy:
+`FailOnDuplicate` (`FAIL_ON_DUPLICATE`, default), `LastWins` (`LAST_WINS`), or
+`FirstWins` (`FIRST_WINS`).
 
-Creates feeder capable of retrieving secret data from HC Vault
+## Environment variable and HTTP JSON feeders
 
-- authorises via approle;
-- uses v1 API;
-- works with kv Secret Engine;
-- does not iterate over keys, returns full map with keys it found on each call;
-- params:
-    - vaultUrl - vault URL *e.g. "https://vault.ru"*
-    - secretPath - path to secret data within your vault *e.g. "testing/data"*
-    - roleId - approle login
-    - secretId - approle password
-    - keys - list of keys you are willing to retrieve from vault
-
-Scala example:
+For CI/CD pipelines and lightweight test-data endpoints, Scala offers
+`EnvFeeder` and `HttpJsonFeeder` to produce single-record feeders.
 
 ```scala
-  val vaultFeeder = VaultFeeder(vaultUrl, secretPath, roleId, secretId, keys)
+import org.galaxio.gatling.feeders.{EnvFeeder, HttpJsonFeeder}
+
+val envFromKeys = EnvFeeder(List("PERF_USER", "PERF_REGION"), prefix = "PERF_")
+val envByPrefix = EnvFeeder.withPrefix("PERF_")
+
+val apiData = HttpJsonFeeder(
+  url = "https://config.example.org/test-data",
+  keys = List("tenantId", "featureFlag"),
+  headers = Seq("Accept", "application/json"),
+)
 ```
 
-Java example:
+`EnvFeeder` omits missing variables and returns an empty sequence if none match.
+`HttpJsonFeeder` extracts top-level JSON fields and converts non-string
+primitives (`Int`, `Boolean`, `null`) to strings. Both `EnvFeeder` and
+`HttpJsonFeeder` are Scala-only (`org.galaxio.gatling.feeders`).
 
-```java
-  Iterator<Map<String, Object>> vaultFeeder = VaultFeeder(vaultUrl, secretPath, roleId, secretId, keys);
-```
+## `SeparatedValuesFeeder`
 
-Kotlin example:
+`SeparatedValuesFeeder` splits a delimiter-separated `String`, `Seq[String]`, or
+`Seq[Map[String, Any]]` into individual Gatling records and trims whitespace
+around each token. Use `.csv`, `.ssv`, or `.tsv` for `,`, `;`, and `\t`
+delimiters.
 
-```kotlin
-  val vaultFeeder = VaultFeeder(vaultUrl, secretPath, roleId, secretId, keys)
-```
+### Split a single `String`
 
-Additional one-record data source helpers:
+Pass a parameter name, a delimited string, and a separator character.
 
-- `VaultFeeder.withToken(vaultUrl, secretPath, vaultToken, keys)` reads Vault data when CI already provides a token.
-- `VaultFeeder.fromPaths(vaultUrl, roleId, secretId, paths)` merges selected keys from several Vault paths.
-- `EnvFeeder(keys, prefix)` reads selected environment variables into a feeder record.
-- `HttpJsonFeeder(url, keys, headers)` reads selected top-level string fields from a JSON HTTP endpoint.
-
-## SeparatedValuesFeeder
-
-Creates a feeder with separated values from a source String, Seq[String] or Seq[Map[String, Any]].
-
-- params:
-    - paramName - feeder name
-    - source - data source
-    - separator - ",", ";", "\t" or other delimiter which separates values. You can also use following methods for the
-      most common separators: .csv(...), .ssv(...), .tsv(...)
-
-Get separated values from a source: String
-
-Scala example:
+Scala:
 
 ```scala
-val sourceString = "v21;v22;v23"
-val separatedValuesFeeder: FeederBuilderBase[String] =
-  SeparatedValuesFeeder("someValues", sourceString, ';') // Vector(Map(someValues -> v21), Map(someValues -> v22), Map(someValues -> v23))
+import org.galaxio.gatling.feeders.SeparatedValuesFeeder
+
+val sourceString = "eu-west;us-east;ap-south"
+val regions = SeparatedValuesFeeder("region", sourceString, ';')
+// Vector(Map(region -> eu-west), Map(region -> us-east), Map(region -> ap-south))
 ```
 
-Java example:
+Java:
 
 ```java
-String sourceString = "v21;v22;v23";
-Iterator<Map<String, Object>> separatedValuesFeeder = SeparatedValuesFeeder.apply("someValues", sourceString, ';');
+import static org.galaxio.gatling.javaapi.Feeders.SeparatedValuesFeeder;
+
+String sourceString = "eu-west;us-east;ap-south";
+var regions = SeparatedValuesFeeder.apply("region", sourceString, ';');
 ```
 
-Kotlin example:
+Kotlin:
 
 ```kotlin
-val sourceString = "v21;v22;v23"
-val separatedValuesFeeder = SeparatedValuesFeeder.apply("someValues", sourceString, ';')
+import org.galaxio.gatling.javaapi.Feeders.SeparatedValuesFeeder
+
+val sourceString = "eu-west;us-east;ap-south"
+val regions = SeparatedValuesFeeder.apply("region", sourceString, ';')
 ```
 
-Get separated values from a source: Seq[String]
+### Split a sequence of strings
 
-Scala example:
+Pass a sequence of delimited strings to flatten all tokens under one key.
+
+Scala:
 
 ```scala
 val sourceSeq = Seq("1,two", "3,4")
-val separatedValuesFeeder: FeederBuilderBase[String] =
-  SeparatedValuesFeeder.csv("someValues", sourceSeq) // Vector(Map(someValues -> 1), Map(someValues -> two), Map(someValues -> 3), Map(someValues -> 4))
+val items = SeparatedValuesFeeder.csv("item", sourceSeq)
+// Vector(Map(item -> 1), Map(item -> two), Map(item -> 3), Map(item -> 4))
 ```
 
-Java example:
+Java:
 
 ```java
-List<Map<String, Object>> sourceList = Arrays.asList("1,two", "3,4");
-Iterator<Map<String, Object>> separatedValuesFeeder = SeparatedValuesFeeder.csv("someValues", sourceList);
+List<String> sourceList = Arrays.asList("1,two", "3,4");
+var items = SeparatedValuesFeeder.csv("item", sourceList);
 ```
 
-Kotlin example:
+Kotlin:
 
 ```kotlin
-var sourceList = listOf("1,two", "3,4")
-var separatedValuesFeeder1 = SeparatedValuesFeeder.csv("someValues", sourceList)
+val sourceList = listOf("1,two", "3,4")
+val items = SeparatedValuesFeeder.csv("item", sourceList)
 ```
 
-Get separated values from a source: Seq[Map[String, Any]]
+### Split a sequence of maps
 
-Scala example:
+Pass `Option[String]` (`Optional<String>` in Java and Kotlin) as an optional
+prefix and a list of maps to split delimited values per map entry.
+
+Scala:
 
 ```scala
-val vaultFeeder: FeederBuilderBase[String] = Vector(
-  Map(
-    "HOSTS" -> "host11,host12",
-    "USERS" -> "user11",
-  ),
-  Map(
-    "HOSTS" -> "host21,host22",
-    "USERS" -> "user21,user22,user23",
-  ),
+val sourceMaps = Vector(
+  Map("HOSTS" -> "host11,host12", "USERS" -> "user11"),
+  Map("HOSTS" -> "host21,host22", "USERS" -> "user21,user22"),
 )
-val separatedValuesFeeder: FeederBuilderBase[String] =
-  SeparatedValuesFeeder(None, vaultFeeder.readRecords, ',') // Vector(Map(HOSTS -> host11), Map(HOSTS -> host12), Map(USERS -> user11), Map(HOSTS -> host21), Map(HOSTS -> host22), Map(USERS -> user21), Map(USERS -> user22), Map(USERS -> user23))
+val flattened = SeparatedValuesFeeder(None, sourceMaps, ',')
 ```
 
-Java example:
+Java:
 
 ```java
-List<Map<String, Object>> vaultData = Arrays.asList(Map.of("HOSTS","host11,host12"), Map.of("USERS", "user21,user22,user23"));
-Iterator<Map<String, Object>> separatedValuesFeeder = SeparatedValuesFeeder.apply(Optional.empty(), vaultData, ',');
+List<Map<String, Object>> sourceMaps = Arrays.asList(
+    Map.of("HOSTS", "host11,host12"),
+    Map.of("USERS", "user21,user22")
+);
+var flattened = SeparatedValuesFeeder.apply(Optional.empty(), sourceMaps, ',');
 ```
 
-Kotlin example:
+Kotlin:
 
 ```kotlin
-var sourceList = listOf(Map.of("HOSTS", "host11,host12"), Map.of("USERS", "user21,user22,user23"))
-var separatedValuesFeeder1 = SeparatedValuesFeeder.apply(Optional.empty(), sourceList, ',')
+val sourceMaps = listOf(
+    mapOf<String, Any>("HOSTS" to "host11,host12"),
+    mapOf<String, Any>("USERS" to "user21,user22"),
+)
+val flattened = SeparatedValuesFeeder.apply(Optional.empty(), sourceMaps, ',')
 ```
 
-## Phone Feeders
+## Sequence, date, and custom feeders
 
-Creates a feeder with phone numbers with formats from json file or `case class PhoneFormat`
+These non-deprecated utility feeders generate counters, current timestamps, and
+arbitrary per-record expressions.
 
-Simple phone feeder
-
-Scala example:
+Scala:
 
 ```scala
-val simplePhoneNumber: Feeder[String] = RandomPhoneFeeder("simplePhoneFeeder")
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicInteger
+import org.galaxio.gatling.feeders.{CurrentDateFeeder, CustomFeeder, SequentialFeeder}
+
+val seqFeeder = SequentialFeeder("rowId", start = 1, step = 1)
+val dateFeeder = CurrentDateFeeder("today", DateTimeFormatter.ISO_LOCAL_DATE)
+val counter = new AtomicInteger(0)
+val customFeeder = CustomFeeder("seq", counter.incrementAndGet())
 ```
 
-Java example:
+Java and Kotlin provide `SequentialFeeder`, `CurrentDateFeeder`, and
+`CustomFeeder` under `org.galaxio.gatling.javaapi.Feeders`.
 
-```java
-Iterator<Map<String, Object>> simplePhoneNumber = RandomPhoneFeeder("simplePhoneFeeder");
-```
+## Legacy feeders (deprecated)
 
-Kotlin example:
+<!-- prettier-ignore -->
+> [!WARNING]
+> All `Random*Feeder` classes and `RegexFeeder` are deprecated in favor of the
+> composable Faker API (`Faker.*` + `GeneratedFeeder`). Migrate new and existing
+> simulations using [Picatinny Faker API](faker-api.md) and the
+> [Migration guide](migration.md#deprecations).
 
-```kotlin
-val simplePhoneNumber = RandomPhoneFeeder("simplePhoneNumber")
-```
+The legacy `Random*Feeder` family (`RandomUUIDFeeder`, `RandomStringFeeder`,
+`RandomRangeStringFeeder`, `RandomDigitFeeder`, `RandomDateFeeder`,
+`RandomDateRangeFeeder`, `RandomPhoneFeeder`, `RandomPANFeeder`,
+`RandomNatITNFeeder`, `RandomJurITNFeeder`, `RandomKPPFeeder`,
+`RandomOGRNFeeder`, `RandomPSRNSPFeeder`, `RandomSNILSFeeder`,
+`RandomRusPassportFeeder`, and `RegexFeeder`) remains available for backward
+compatibility.
 
-Phone feeder with custom formats
+For phone numbers in new code, use `Faker.phone.mobile`, `Faker.phone.tollFree`,
+`Faker.phone.fromFormats`, or `Faker.phone.builder` in
+[Picatinny Faker API](faker-api.md) instead of `RandomPhoneFeeder` and
+`PhoneFormatBuilder`.
 
-Scala example:
+## Next steps
 
-```scala
- val ruMobileFormat: PhoneFormat = PhoneFormat(
-  countryCode = "+7",
-  length = 10,
-  areaCodes = Seq("903", "906", "908"),
-  prefixes = Seq("55", "81", "111"),
-  format = "+X XXX XXX-XX-XX")
+Dive deeper into lazy generators and legacy feeder migration:
 
-  val randomPhoneNumber: Feeder[String]                 =
-  RandomPhoneFeeder("randomPhoneNumber", ruMobileFormat)
-```
-
-Java example:
-
-```java
-PhoneFormat ruMobileFormat = PhoneFormatBuilder.apply("+7", 10, Arrays.asList("945", "946"), "+X XXX XXX-XX-XX", Arrays.asList("55", "81", "111"));
-Iterator<Map<String, Object>> randomPhoneNumber = RandomPhoneFeeder("randomPhoneNumber", ruMobileFormat);
-```
-
-Kotlin example:
-
-```kotlin
-val ruMobileFormat = PhoneFormatBuilder.apply(
-        "+7",
-        10,
-        listOf("945", "946"),
-        "+X XXX XXX-XX-XX",
-        listOf("55", "81", "111")
-    )
-val randomPhoneNumber = RandomPhoneFeeder("randomPhoneNumber", ruMobileFormat)
-```
-
-Phone feeder with custom formats with file
-
-Creates file with formats, for example RESOURCES/phoneTemplates/ru.json
-
-```json
-{
-  "formats": [
-    {
-      "countryCode": "+7",
-      "length": 10,
-      "areaCodes": ["903", "906"],
-      "prefixes": ["123", "321", "132", "231"],
-      "format": "+X(XXX)XXXXXXX"
-    },
-    {
-      "countryCode": "8",
-      "length": 10,
-      "areaCodes": ["495", "499"],
-      "prefixes": ["81", "82", "83"],
-      "format": "X(XXX)XXX-XX-XX"
-    }
-  ]
-}
-```
-
-Scala example:
-
-```scala
-val phoneFormatsFromFile: String   = "phoneTemplates/ru.json"
-val randomE164PhoneNumberFromJson: Feeder[String]     =
-    RandomPhoneFeeder("randomE164PhoneNumberFile", phoneFormatsFromFile, TypePhone.E164PhoneNumber)
-```
-
-Java example:
-
-```java
-String phoneFormatsFromFile = "phoneTemplates/ru.json";
-Iterator<Map<String, Object>> randomE164PhoneNumberFromJson = RandomPhoneFeeder("randomE164PhoneNumberFile", phoneFormatsFromFile, TypePhone.E164PhoneNumber());
-```
-
-Kotlin example:
-
-```kotlin
-val phoneFormatsFromFile = "phoneTemplates/ru.json"
-val randomE164PhoneNumberFromJson = RandomPhoneFeeder("randomE164PhoneNumberFile", phoneFormatsFromFile, TypePhone.E164PhoneNumber())
-```
-
+- Explore every generator and feeder combinator in
+  [Picatinny Faker API](faker-api.md).
+- Review exact legacy-to-Faker replacements in
+  [Migration guide](migration.md#deprecations).

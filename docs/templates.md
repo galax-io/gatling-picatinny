@@ -1,24 +1,46 @@
 # Templates
 
-[← Back to README](../README.md)
+Gatling Picatinny includes a type-safe DSL for assembling JSON and XML request
+bodies with Gatling EL interpolation (`Syntax` and `HttpBodyExt` in Scala;
+`TemplateSyntax` in Java and Kotlin) plus a `Templates` trait for loading
+classpath template files.
 
-DSL for building JSON and XML request bodies with Gatling EL expression support, plus file-based template loading.
+## DSL operators and escaping
 
-String values are automatically escaped for JSON (`"`, `\`, newlines) and XML (`&`, `<`, `>`). `jsonBody` sets `Content-Type: application/json`, `xmlBody` sets `Content-Type: application/xml`.
+In Scala, import `Syntax._` and `HttpBodyExt._` to construct JSON and XML
+bodies inline on `HttpRequestBuilder`. In Java and Kotlin, import static methods
+from `TemplateSyntax`.
 
-## DSL operator reference
+| Scala operator | Java and Kotlin method | Meaning | JSON output |
+|---|---|---|---|
+| `"field" - "value"` | `field("field", "value")` | Literal string | `"field": "value"` |
+| `"field" - 42` | `field("field", 42)` | Literal number or boolean | `"field": 42` |
+| `"field" ~ "var"` | `sessionVar("field", "var")` | String EL reference | `"field": "#{var}"` |
+| `"field" ~ 1` | — | Unquoted EL reference | `"field": #{1}` |
+| `"field"` (implicit) | `sessionVar("field", "field")` | Same-name EL reference | `"field": "#{field}"` |
+| `"field" > (1, 2, 3)` | `fieldArr("field", 1, 2, 3)` | Array | `"field": [1,2,3]` |
+| `"field" - ("a" - 1)` | `fieldObj("field", field("a", 1))` | Nested object | `"field": {"a": 1}` |
+| `"field" - nullVal` | `fieldNull("field")` | Null value | `"field": null` |
 
-| Operator               | Description                      | JSON output            |
-|------------------------|----------------------------------|------------------------|
-| `"field" - "value"`    | Literal string                   | `"field": "value"`     |
-| `"field" - 42`         | Literal number/boolean           | `"field": 42`          |
-| `"field" ~ "var"`      | Session variable reference       | `"field": "#{var}"`    |
-| `"field"` (implicit)   | Session variable with same name  | `"field": "#{field}"`  |
-| `"field" > (1, 2, 3)`  | Array                            | `"field": [1,2,3]`     |
-| `"field" - ("a" - 1)`  | Nested object                    | `"field": {"a": 1}`    |
-| `"field" - nullVal`    | Null value                       | `"field": null`        |
+Key serialization and escaping behaviors:
 
-## jsonBody
+- **JSON escaping:** Escapes `"`, `\`, `\n`, `\r`, `\t`, `\b`, `\f`, and other
+  C0 control characters (`\u00XX`). Non-finite `Double`/`Float` values (`NaN`,
+  `Infinity`) emit `null`.
+- **XML escaping:** Escapes `&`, `<`, `>`, `"`, and `'`. `nullVal` renders as
+  a self-closing tag (`<field/>`), and non-finite floating-point values emit an
+  empty element body.
+- **Content-Type headers:** `jsonBody` calls Gatling's `.asJson`, and `xmlBody`
+  calls `.asXml`.
+- **Additional helpers:** `Syntax` and `TemplateSyntax` also provide
+  `emptyJson` (`"{}"`) and `emptyArr` (`"[]"`). Scala `Syntax` adds `obj(...)`,
+  `arr(...)`, `makeArrJson(...)`, and `makeXmlArray(...)`, while `HttpBodyExt`
+  adds `.body(rawString)` with Gatling EL compilation.
+
+## Build JSON request bodies
+
+Use `jsonBody` directly on HTTP requests in Scala, or `makeJson` with Gatling's
+`.body(StringBody(json)).asJson` in Java and Kotlin.
 
 Scala:
 
@@ -26,24 +48,21 @@ Scala:
 import org.galaxio.gatling.templates.HttpBodyExt._
 import org.galaxio.gatling.templates.Syntax._
 
-class SampleScenario {
-  val sendJson: ScenarioBuilder =
-    scenario("Post some")
-      .exec(
-        http("PostData")
-          .post(url)
-          .jsonBody(
-            "id" - 23,
-            "name",                       // session variable #{name}
-            "project" - (
-              "id" ~ "projectId",         // session variable #{projectId}
-              "name" - "Super Project",
-              "sub" > (1, 2, 3, 4, 5, 6),
-            ),
-            "deleted" - nullVal,          // null value
-          )
-      )
-}
+val sendJson = scenario("Post JSON")
+  .exec(
+    http("PostData")
+      .post("/orders")
+      .jsonBody(
+        "id" - 23,
+        "name",
+        "project" - (
+          "id" ~ "projectId",
+          "name" - "Billing Service",
+          "sub" > (1, 2, 3, 4, 5, 6),
+        ),
+        "deleted" - nullVal,
+      ),
+  )
 ```
 
 Java:
@@ -56,13 +75,13 @@ String json = makeJson(
     sessionVar("name", "name"),
     fieldObj("project",
         sessionVar("id", "projectId"),
-        field("name", "Super Project"),
+        field("name", "Billing Service"),
         fieldArr("sub", 1, 2, 3, 4, 5, 6)
     ),
     fieldNull("deleted")
 );
 
-// Use with Gatling: .body(StringBody(json)).asJson
+// Attach with Gatling: .body(StringBody(json)).asJson()
 ```
 
 Kotlin:
@@ -75,22 +94,22 @@ val json = makeJson(
     sessionVar("name", "name"),
     fieldObj("project",
         sessionVar("id", "projectId"),
-        field("name", "Super Project"),
-        fieldArr("sub", 1, 2, 3, 4, 5, 6)
+        field("name", "Billing Service"),
+        fieldArr("sub", 1, 2, 3, 4, 5, 6),
     ),
-    fieldNull("deleted")
+    fieldNull("deleted"),
 )
 ```
 
-Output:
-
-Real output is a single compact line (no spaces after commas):
+`makeJson` produces compact output with no whitespace after commas:
 
 ```json
-{"id": 23,"name": "#{name}","project": {"id": "#{projectId}","name": "Super Project","sub": [1,2,3,4,5,6]},"deleted": null}
+{"id": 23,"name": "#{name}","project": {"id": "#{projectId}","name": "Billing Service","sub": [1,2,3,4,5,6]},"deleted": null}
 ```
 
-## xmlBody
+## Build XML request bodies
+
+Use `xmlBody` in Scala or `makeXml` in Java and Kotlin to emit XML elements.
 
 Scala:
 
@@ -99,7 +118,7 @@ import org.galaxio.gatling.templates.HttpBodyExt._
 import org.galaxio.gatling.templates.Syntax._
 
 http("PostXml")
-  .post(url)
+  .post("/orders")
   .xmlBody(
     "id" - 23,
     "name" ~ "userName",
@@ -119,32 +138,73 @@ String xml = makeXml(
 );
 ```
 
-Produces: `<id>23</id><name>#{userName}</name><tags><item>alpha</item><item>beta</item></tags>`
+Kotlin:
 
-## postTemplate
+```kotlin
+import org.galaxio.gatling.javaapi.TemplateSyntax.*
 
-Loads template files from `resources/templates` and sends them as POST request bodies. Templates support [Gatling EL expressions](https://gatling.io/docs/gatling/reference/current/session/expression_el/). Lazily loaded on first access.
+val xml = makeXml(
+    field("id", 23),
+    sessionVar("name", "userName"),
+    fieldArr("tags", "alpha", "beta"),
+)
+```
 
-```bash
-$ tree resources/
-.
+The XML example produces:
+
+```xml
+<id>23</id><name>#{userName}</name><tags><item>alpha</item><item>beta</item></tags>
+```
+
+## Load file templates with `Templates` and `postTemplate`
+
+In Scala, mix in the `org.galaxio.gatling.templates.Templates` trait to load
+files from the classpath `templates/` directory (for example,
+`src/test/resources/templates/`) and send them as `POST` requests with
+`ElFileBody`.
+
+Place your template files under `src/test/resources/templates/`:
+
+```text
+src/test/resources/
 ├── gatling.conf
 ├── logback.xml
 ├── simulation.conf
-└── templates
-    └── example_template1.json
-    └── example_template2.json
+└── templates/
+    ├── create_order.json
+    └── update_order.json
 ```
 
-Scala:
+Reference templates by filename without extension:
 
 ```scala
-class SampleScenario extends Templates {
+import io.gatling.core.Predef._
+import io.gatling.core.structure.ScenarioBuilder
+import org.galaxio.gatling.templates.Templates
+
+class OrderScenario extends Templates {
   val sendTemplates: ScenarioBuilder =
     scenario("Templates scenario")
-      .exec(postTemplate("example_template1", "/post_route"))
-      .exec(postTemplate("example_template2", "/post_route"))
+      .exec(postTemplate("create_order", "/orders"))
+      .exec(postTemplate("update_order", "/orders/update"))
 }
 ```
 
-Sends 2 POST requests: one with body from `example_template1.json`, second from `example_template2.json` to `$baseUrl/post_route`. Unknown template name throws `NoSuchElementException` listing available templates.
+`Templates` initializes `templates` lazily on first access and works whether
+resources live on the filesystem or inside a packaged JAR:
+
+- If no `templates` directory exists on the classpath, first access fails fast
+  with an `IllegalStateException`.
+- If a requested template name isn't found, `postTemplate` throws a
+  `NoSuchElementException` listing all discovered template keys.
+- `Templates` and `postTemplate` are Scala-only; Java and Kotlin simulations
+  use `ElFileBody` from Gatling directly or `TemplateSyntax` for inline bodies.
+
+## Next steps
+
+Pair dynamic request bodies with data generators and transaction tracking:
+
+- Learn how to combine request bodies with generated feeder attributes in
+  [Picatinny Faker API](faker-api.md).
+- Wrap template requests inside timed transactions in
+  [Transactions](transactions.md).
