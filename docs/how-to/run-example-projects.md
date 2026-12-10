@@ -57,7 +57,7 @@ cp -R examples/kotlin-gradle-example/src/gatling/resources/* \
   /tmp/picatinny-kotlin/src/gatling/resources/
 ```
 
-3. Add WireMock (`org.wiremock:wiremock:3.13.2` in test scope) and set the `gatling-picatinny` version in the generated build file (see `scripts/test-kotlin-gradle-template.sh` and `.github/workflows/ci.yml` for the exact CI injection steps), then run:
+3. Add WireMock (`org.wiremock:wiremock:3.13.2` in `<scope>test</scope>` for Maven `pom.xml`, or `gatling("org.wiremock:wiremock:3.13.2")` for Gradle `build.gradle.kts`) and set the `gatling-picatinny` version in the generated build file to your target release (or publish locally with `sbt 'set ThisBuild / version := "0.0.0-local"' publishM2 publishLocal`), then run:
 
 ```bash
 # Java (Maven)
