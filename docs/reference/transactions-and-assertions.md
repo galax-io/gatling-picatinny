@@ -20,7 +20,7 @@ Simulations using transactions must extend `SimulationWithTransactions`, which a
 | `startTransaction(tName)` | `Expression[String]` (Scala) / `String` (Java/Kotlin) | Starts timing using Gatling's monotonic clock |
 | `endTransaction(tName)` | `Expression[String]` (Scala) / `String` (Java/Kotlin) | Ends timing using Gatling's monotonic clock; measures elapsed time including pauses |
 | `endTransaction(tName, stopTime)` | `Expression[String], Expression[Long]` / `String, Long` | Ends timing at explicit epoch millis `stopTime` |
-| `galaxio.transactions.maxInFlight` | `Int`, default `100000` | Overridable via `simulation.conf` or `-Dgalaxio.transactions.maxInFlight=<n>`; bounds in-flight `TransactionsActor` messages and reports dropped events under crash label `"transactions dropped"` |
+| `galaxio.transactions.maxInFlight` | `Int`, default `100000` | Overridable via `simulation.conf` or `-Dgalaxio.transactions.maxInFlight=<n>`; bounds in-flight transaction events and reports dropped events under crash label `"transactions dropped"` |
 
 ## OpenNFR Assertions (Experimental)
 

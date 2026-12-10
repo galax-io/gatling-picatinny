@@ -110,6 +110,7 @@ import org.galaxio.gatling.javaapi.SimulationWithTransactions;
 import org.galaxio.gatling.javaapi.Transactions;
 import org.galaxio.gatling.javaapi.utils.Jwt;
 import org.galaxio.gatling.utils.jwt.JwtGeneratorBuilder;
+import scala.jdk.javaapi.CollectionConverters;
 
 import java.time.Duration;
 import java.util.Iterator;
@@ -168,9 +169,14 @@ public class CheckoutSimulation extends SimulationWithTransactions {
             )
             .exec(Transactions.endTransaction("checkout-e2e"));
 
-        setUp(scn.injectOpen(atOnceUsers(5)))
-            .protocols(httpProtocol)
-            .assertions(nfr);
+        setUp(
+            scn.injectOpen(atOnceUsers(5))
+                .protocols(httpProtocol)
+        ).assertions(
+            CollectionConverters.asScala(
+                nfr.stream().map(Assertion::asScala).toList()
+            ).toSeq()
+        );
     }
 }
 ```
@@ -191,6 +197,7 @@ import org.galaxio.gatling.javaapi.SimulationWithTransactions
 import org.galaxio.gatling.javaapi.TemplateSyntax.*
 import org.galaxio.gatling.javaapi.Transactions
 import org.galaxio.gatling.javaapi.utils.Jwt.*
+import scala.jdk.javaapi.CollectionConverters
 import java.time.Duration
 
 class CheckoutSimulation : SimulationWithTransactions() {
@@ -229,20 +236,21 @@ class CheckoutSimulation : SimulationWithTransactions() {
                     .header("Authorization", "#{Authorization}")
                     .body(StringBody(orderBody))
                     .asJson()
-                    .check(status().is(200)),
+                    .check(status().shouldBe(200)),
             )
             .pause(1)
             .exec(
                 http("get-order-status")
                     .get("/orders/latest")
                     .header("Authorization", "#{Authorization}")
-                    .check(status().is(200)),
+                    .check(status().shouldBe(200)),
             )
             .exec(Transactions.endTransaction("checkout-e2e"))
 
-        setUp(scn.injectOpen(atOnceUsers(5)))
-            .protocols(httpProtocol)
-            .assertions(nfr)
+        setUp(
+            scn.injectOpen(atOnceUsers(5))
+                .protocols(httpProtocol),
+        ).assertions(CollectionConverters.asScala(nfr.map { it.asScala() }).toSeq())
     }
 }
 ```

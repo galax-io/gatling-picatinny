@@ -4,7 +4,7 @@ Picatinny's experimental `OpenNfrAssertions` implements [OpenNFR](https://github
 
 ## Total and Loud Refusal
 
-In the legacy NFR-YAML loader, an unrecognized key logged a warning and was skipped—so a file with ten requirements could silently run only nine checks. By contrast, `OpenNfrAssertions.fromYaml` decodes the YAML via circe's accumulating decoder (`decodeAccumulating`) and resolves every predicate through `Reach.resolve` before emitting a single Gatling `Assertion`. If any field, selector, metric, unit, or operator cannot be rendered, `OpenNfrException` is thrown listing **every** error in the document, and zero assertions are returned.
+In the legacy NFR-YAML loader, an unrecognized key logged a warning and was skipped—so a file with ten requirements could silently run only nine checks. By contrast, `OpenNfrAssertions.fromYaml` decodes the YAML via circe's accumulating decoder (`decodeAccumulating`) and resolves every predicate against the OpenNFR reachability rules before emitting a single Gatling `Assertion`. If any field, selector, metric, unit, or operator cannot be rendered, `OpenNfrException` is thrown listing **every** error in the document, and zero assertions are returned.
 
 ## Retirement of `http.client.request.duration` and the Group Metric Split
 
@@ -23,6 +23,6 @@ An OpenNFR requirement shares one `selector` across both `criteria` and `guards`
 
 ## Exact Decimal Conversion and Upstream Reach Tables
 
-`Model.scala` parses `threshold` as `BigDecimal` rather than `Double`, so conversions such as `1.001 s` → `1001 ms` do not fail due to binary floating-point rounding (`opennfr#59`). Values that do not land on an exact whole number of milliseconds (for example `1.0005 s`) are refused rather than rounded, because rounding silently shifts the SLA bar.
+`OpenNfrAssertions` parses `threshold` as `BigDecimal` rather than `Double`, so conversions such as `1.001 s` → `1001 ms` do not fail due to binary floating-point rounding (`opennfr#59`). Values that do not land on an exact whole number of milliseconds (for example `1.0005 s`) are refused rather than rounded, because rounding silently shifts the SLA bar.
 
 Where Gatling could technically compute a shape that the published OpenNFR `v0.8.0` reach tables forbid (`count`/`rate` over a duration metric, or `ns`/`us`/`min`/`h` duration units per `opennfr#74`), Picatinny follows the published OpenNFR tables verbatim and attaches a note naming the upstream disagreement in the refusal message.

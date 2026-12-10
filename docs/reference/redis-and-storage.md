@@ -67,7 +67,7 @@ Package: `org.galaxio.gatling.storage._`. There is no Java or Kotlin facade for 
 
 - Per-cookie `Path`, `Max-Age`, `Secure`, and `HttpOnly` attributes parsed by `CookieParser` are not forwarded to Gatling's `addCookie` call (cookies are always added with `.withDomain(domain)` and default path `/`).
 - If `setCookieField` is absent or not a `String`, `restoreCookies` is a no-op.
-- Internally, `restoreCookies` loops via `.foreach(..., "cookie")` and removes its internal key `__picatinny_restore_cookies`; when at least one cookie is restored, the session retains the `"cookie"` map attribute holding the last restored cookie's `name` and `value`.
+- Internally, `restoreCookies` loops via `.foreach(..., "cookie")` and removes its internal temporary session attribute; when at least one cookie is restored, the session retains the `"cookie"` map attribute holding the last restored cookie's `name` and `value`.
 
 ## `StorageBackend` Implementations
 

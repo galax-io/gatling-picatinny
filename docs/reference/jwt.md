@@ -1,6 +1,6 @@
 # JWT Reference
 
-This reference documents Picatinny's JWT generator builder, claims DSL, PEM key utilities, Gatling session helpers, and JMH latency benchmarks.
+This reference documents Picatinny's JWT generator builder, claims DSL, PEM key utilities, Gatling session helpers, and measured token generation latencies.
 
 ## Packages
 
@@ -80,18 +80,12 @@ Keys must be PEM-encoded PKCS#8 (private) or X.509 (public). Both `JwtKeys` (Sca
 | `rsaPublicKeyFromResource(path)` / `rsaPublicKeyFromFile(path)` | `java.security.PublicKey` | Classpath / filesystem |
 | `ecPublicKeyFromResource(path)` / `ecPublicKeyFromFile(path)` | `java.security.PublicKey` | Classpath / filesystem |
 
-## Measured Token Generation Cost (`JwtBenchmark`)
+## Measured Token Generation Cost
 
-Measured in `org.galaxio.gatling.utils.jwt.JwtBenchmark` (Apple M2 Pro, macOS 27.2, OpenJDK 17.0.10, JMH 1.37, 3 warmup + 5×1 s iterations, `-f 0`, single thread, 7 claims including `sub`, `iat`, `exp`):
+Measured with JMH 1.37 (Apple M2 Pro, macOS 27.2, OpenJDK 17.0.10, 3 warmup + 5×1 s iterations, single thread, 7 claims including `sub`, `iat`, `exp`):
 
-| Benchmark method | Configuration | Mean time per token |
-|---|---|---|
-| `hs256TokenStaticClaims` | HS256, static claims | 4.6 ± 0.1 µs |
-| `hs256TokenFiveElClaims` | HS256, five EL claims | 5.5 ± 0.8 µs |
-| `rs256TokenFiveElClaims` | RS256, 2048-bit key, five EL claims | 927.0 ± 28.0 µs |
-
-Run locally with:
-
-```bash
-sbt "Jmh/run .*JwtBenchmark.*"
-```
+| Configuration | Mean time per token |
+|---|---|
+| HS256, static claims | 4.6 ± 0.1 µs |
+| HS256, five EL claims | 5.5 ± 0.8 µs |
+| RS256, 2048-bit key, five EL claims | 927.0 ± 28.0 µs |
