@@ -1,6 +1,6 @@
 # Configuration, Secret Masking, and Diagnostics Reference
 
-This reference documents `SimulationConfig`, `IntensityConverter`, `ConfigValueMasking`, `Utility`, `StartupBanner`, and `Diagnostics`.
+This reference documents `SimulationConfig`, `IntensityConverter`, secret masking, `Utility`, `StartupBanner`, and `Diagnostics`.
 
 ## Packages and Entry Points
 
@@ -13,13 +13,13 @@ Exceptions: `org.galaxio.gatling.config.SimulationConfigException` (extends `Run
 
 ## Configuration Loading and Precedence
 
-`ConfigManager` loads `simulation.conf` from the classpath with JVM system properties taking precedence:
+`SimulationConfig` loads `simulation.conf` from the classpath with JVM system properties taking precedence:
 
 ```text
 ConfigFactory.systemProperties().withFallback(ConfigFactory.load("simulation.conf"))
 ```
 
-Every `SimulationConfig` read logs the resolved value at `INFO` level after applying `ConfigValueMasking`.
+Every `SimulationConfig` read logs the resolved value at `INFO` level after masking sensitive keys.
 
 ## `SimulationConfig` Built-in Parameters
 
@@ -99,7 +99,7 @@ Passing a `null` path throws `NullPointerException`. Default-value overloads are
 | `count.rph` | `IntensityConverter.rph(count)` | `count / 3600.0` |
 | `getIntensityFromString(s)` | `IntensityConverter.getIntensityFromString(s)` | Parses `<number>[ unit]` to rps |
 
-## Secret Masking (`ConfigValueMasking`)
+## Secret Masking
 
 Secret masking applies to `SimulationConfig` reads, nested `Config` blocks (printed leaf-by-leaf), `StartupBanner` `baseUrl` userinfo (`user:password@`), and `Diagnostics` `-Dkey=value` / `-Dkey:value` JVM arguments.
 
@@ -121,7 +121,7 @@ Sensitivity is evaluated on the **last path segment** (split on `.` and `/`), sp
 | Compound terms | `apikey`, `privatekey`, `clientsecret`, `accesskey`, `secretkey` (+ user `additionalSensitiveKeys`) | Matched against contiguous suffix-anchored word runs |
 | Suffix floor | Any joined segment ending with a strong or compound term | Catches separator-less keys such as `dbpassword` or `apisecret` while keeping `secretariat` or `apiKeyboard` visible |
 
-URL userinfo stripping (`ConfigValueMasking.redactUserInfo`) removes `user:password@` credentials from `baseUrl` when rendering the startup banner.
+URL userinfo stripping removes `user:password@` credentials from `baseUrl` when rendering the startup banner.
 
 ## Startup Banner and Diagnostics (`Utility`)
 
