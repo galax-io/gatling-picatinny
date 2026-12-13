@@ -188,7 +188,7 @@ never materialised at all, so it did not cover the case it was written for — a
 it lived in is itself gone now that `templates/Templates.scala` resolves classpath resources
 correctly.
 
-Official publication runs on sbt 1 (AGENTS.md Release Process), which has no action cache and cannot
+Official publication runs on sbt 1 (AGENTS.md, Release), which has no action cache and cannot
 hit this at all. That is now a load-bearing reason for the pin, not merely a conservative default:
 Sonatype Central permanently rejects a reused version, so a silently truncated jar published under
 version X could never be fixed by republishing X.
@@ -220,7 +220,7 @@ History: 77.75/68.29 recorded 2026-07-04 (already stale at HEAD by 2026-08-20, i
 ## Static analysis & gates
 
 This section is the **normative** "one place" for every gate: local command, fix flow,
-escape hatch. `AGENTS.md` Commands is a mirror. A gate lands only at zero findings — no
+escape hatch. A gate lands only at zero findings — no
 red-at-birth, no blanket exclusions. Benchmark sources (`*Benchmark*`,
 `org.galaxio.gatling.jmh`) are invisible to every gate via the shared exclusion definition
 in `build.sbt`.
@@ -231,7 +231,7 @@ in `build.sbt`.
 | Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | `// scalafix:ok <Rule>` on the offending line, or a bare `// scalafix:off <Rule>` … `// scalafix:on <Rule>` block, ALWAYS with a `// Justification:` line |
 | Binary compatibility (ADVISORY, #274) | `sbt mimaReportBinaryIssues \|\| true` — the `\|\| true` is required: `mimaReportBinaryIssues` alone exits non-zero on findings (its sibling `mimaFindBinaryIssues` is a silent internal task that returns problems as a value without printing them — do not use it directly, it looks clean even when it is not); CI annotates PRs with `::warning::` and stays green | restore the API, or acknowledge an intentional break | `mimaBinaryIssueFilters` entry in `build.sbt` + justification comment + constitution-II version bump; reviewing outstanding warnings is a mandatory release-checklist step (AGENTS.md) |
 | Compiler diagnostics (#275) | `sbt compile Test/compile integration/Test/compile` — `-Xlint:_,-infer-any` + `-Wunused` + `-Wdead-code` under `-Werror`, always on | fix the diagnostic | per-site `@nowarn("cat=…"/"msg=…")` + justification comment — never a category-wide downgrade; documented category exclusions live in the `build.sbt` flag comment (currently: `infer-any` — heterogeneous feeder records are the domain type) |
-| Dependency hygiene (REPORT-ONLY, #276) | `sbt --batch --addPluginSbtFile=project/hygiene/plugins.sbt undeclaredCompileDependencies unusedCompileDependencies` — **sbt 1 only** (see "Supported sbt majors and per-major gate availability" above); never CI-gated; run manually before each release (AGENTS.md Release Process). `--batch` is mandatory: without it a non-TTY run is SIGKILLed after "done compiling" and looks like a hang | declare the dependency in `project/Dependencies.scala` or remove it | accepted findings carry a justified `…DependenciesFilter` entry in `project/hygiene/HygieneFilters.scala` (macro artifacts, umbrella version pins, codegen-time deps) |
+| Dependency hygiene (REPORT-ONLY, #276) | `sbt --batch --addPluginSbtFile=project/hygiene/plugins.sbt undeclaredCompileDependencies unusedCompileDependencies` — **sbt 1 only** (see "Supported sbt majors and per-major gate availability" above); never CI-gated; run manually before each release (AGENTS.md, Release). `--batch` is mandatory: without it a non-TTY run is SIGKILLed after "done compiling" and looks like a hang | declare the dependency in `project/Dependencies.scala` or remove it | accepted findings carry a justified `…DependenciesFilter` entry in `project/hygiene/HygieneFilters.scala` (macro artifacts, umbrella version pins, codegen-time deps) |
 | sbt upgrade parity scope (workflow scripts) | `scripts/test-sbt-upgrade-parity-scope.sh` — the parity gate (`.github/workflows/sbt-upgrade-parity.yml`, spec 015) compares published artifacts only when a pull request changes `sbt.version` in `project/build.properties`; any other pull request (Scala Steward, Dependabot, a feature) changes the artifacts on purpose, so the gate skips it with a notice and stays green, and this test pins that decision | edit the block between the `scope-decision` markers in the workflow, then the cases in the script | none |
 
 Dependency updates are automated by Scala Steward (`.github/workflows/scala-steward.yml`,

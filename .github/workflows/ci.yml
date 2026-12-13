@@ -68,7 +68,7 @@ jobs:
       - uses: ./.github/actions/sbt-setup
       # ADVISORY check (#274): NEVER blocks a merge — incompatibilities vs the latest published
       # release surface as warning annotations on the PR; reviewing them is a release-checklist
-      # step (AGENTS.md Release Process). Intentional breaks: mimaBinaryIssueFilters entry with
+      # step (AGENTS.md, Release). Intentional breaks: mimaBinaryIssueFilters entry with
       # a justification + the constitution-mandated version bump.
       - name: MiMa report (warnings only, never blocks)
         continue-on-error: true
