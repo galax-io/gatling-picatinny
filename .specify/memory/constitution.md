@@ -1,20 +1,13 @@
-<!--
-Sync Impact Report
-===================
-Version change: 1.2.0 → 1.3.0 (MINOR — materially expanded testing principle and added documentation-only comments rule)
-Modified principles:
-  - III. Test Discipline → III. Test Discipline (NON-NEGOTIABLE) — added canonical red-green-refactor workflow, test-task ordering, no-weakening, acceptance-entry-point, refactoring-on-green, and test-strength verification rules
-  - IV. Small, Focused Changes — added Documentation-only comments rule
-Modified sections: N/A
-Added sections: N/A
-Removed sections: N/A
-Templates requiring updates:
-  - .specify/templates/* — unchanged (shared Spec Kit kit)
-  - .specify/memory/tdd-profile.md — ✅ created with verified sbt/ScalaTest/JUnit/Testcontainers/scoverage/bash commands
-Follow-up TODOs: none
--->
+# gatling-picatinny Constitution
 
-# Gatling Picatinny Constitution
+## Scope
+
+`gatling-picatinny` is a published library: a Gatling DSL extension (config,
+feeders, transactions, assertions, JWT, Redis, diagnostics, profiles) with a
+Java/Kotlin facade, released to Maven Central as
+`org.galaxio:gatling-picatinny_2.13`. Its users are load-test projects outside
+this repository, so every principle below protects what they compile and run
+against.
 
 ## Core Principles
 
@@ -25,6 +18,9 @@ Java/Kotlin facades MUST be thin wrappers that delegate entirely to Scala core �
 they MUST NOT reimplement logic that already exists there. Any facade that adds
 business logic, conditional branching, or data transformation not present in the
 Scala layer is a constitution violation.
+
+Rationale: a user gets the same behavior from every language only when it is
+written once; logic in two places drifts.
 
 ### II. Backward Compatibility (NON-NEGOTIABLE)
 
@@ -41,27 +37,31 @@ Version bump rules: PATCH for trivial additive changes (new overload, deprecates
 MINOR for any addition that expands the public surface in a meaningful way; MAJOR for any
 removal or behavioral redefinition. Internal `private`/`package-private` refactors are exempt.
 
+Rationale: the teams that use the library upgrade it inside existing simulations
+and cannot change them in step with it.
+
 ### III. Test Discipline (NON-NEGOTIABLE)
 
 Testing follows the authoritative layered model in `TESTING.md` (mirrors how
 `gatling/gatling` tests itself). Every behavior change is driven by a test that
 failed first (**test-first** / TDD: red → green → refactor):
 
-- A test exists and has been observed failing, for the right reason, before the
-  code that makes it pass. The failure output is recorded in
+- Every behavior change is driven by a test that failed first, run via the verified commands in
+  `.specify/memory/tdd-profile.md`: a test exists and has been observed failing, for the right
+  reason, before the code that makes it pass; failure output is recorded in
   `specs/<feature>/tdd/cycle-log.md`.
-- Test tasks are not optional. `tasks.md` places each behavior's test task before
-  its implementation task, and the implementation task is not started until the
-  test is red.
-- Tests are never weakened, skipped, deleted, or filtered out to reach green. When
-  a test and the code disagree, `spec.md` decides which is wrong.
-- Every acceptance criterion in `spec.md` has at least one acceptance test that
-  exercises the real entry point.
-- Refactoring happens only on a green suite, and never changes a test in the same
-  commit as a behavior change.
-- Test strength is verified, not assumed: mutation testing on the changed files
-  where a mutation tool exists, and a deliberate-mutant spot check where it does
-  not.
+- Test tasks are not optional: `tasks.md` places each behavior's test task before its
+  implementation task, and the implementation task is not started until the test is red.
+- Tests are never weakened, skipped, deleted, or filtered out to reach green. When a test
+  and the code disagree, `spec.md` decides which is wrong.
+- Every acceptance criterion in `spec.md` has at least one acceptance test that exercises the
+  real entry point.
+- Refactoring happens only on a green suite while keeping behavior tests intact.
+- Test strength is verified, not assumed: mutation testing on the changed files where a
+  mutation tool exists, and a deliberate-mutant spot check where it does not.
+- A refactoring never changes a test in the same commit as a behavior change.
+- Use `testOnly`, never `test`: on sbt 2 `test` is `testQuick` and passes having run zero tests.
+- Integration gate (when touching Redis, diagnostics, JWT): `sbt integration/testOnly`.
 
 All tests MUST assert exact real values with ≥1 negative/boundary case, have no
 empty test bodies, commit no skipped/disabled tests, and never assert a mock against
@@ -109,6 +109,9 @@ code-free "Test Model" section — for each functional requirement: the real cas
 chosen layer, and a prose assertion sketch. The planning checklist FAILS if it is
 missing, empty, names no real case, or contains implementation/code.
 
+Rationale: a library's defects show up in other people's load tests; a test seen
+failing first, against real collaborators, is what shows a change does what it says.
+
 ### IV. Small, Focused Changes
 
 Default to the minimal change that satisfies the task.
@@ -122,10 +125,12 @@ Default to the minimal change that satisfies the task.
 - Changing serialized config/profile formats MUST be explicitly authorized.
 - Complexity MUST be justified in the plan's Complexity Tracking table when a
   constitution principle is bent.
-- **Documentation-only comments:** Code comments MUST be used strictly for
-  documentation (public API docs, docstrings, generated or contract documentation).
-  Comments MUST NEVER be used to explain hacks, workarounds, or unclear code —
-  fix the underlying code or design instead.
+- Comments MUST be used strictly for documentation (public API docs, docstrings, generated or
+  contract documentation), and say why, not what. They MUST NEVER explain hacks, workarounds,
+  or unclear code — fix the underlying code or design instead.
+
+Rationale: a small change can be reviewed and taken back; every dependency and
+every abstraction added to a library becomes its users' as well.
 
 ### V. Release Integrity
 
@@ -141,58 +146,36 @@ Rules that MUST be followed without exception:
 - Patch fixes land on `main` first, then are cherry-picked onto the release branch.
 - Official publication to Maven Central runs on the DEFAULT sbt major (sbt 1.x). Before tagging,
   the full gate suite MUST be green on both supported majors.
+- New or changed examples in `examples/` MUST compile against the published artifact
+  version, not a local snapshot, before release. The Scala/sbt overlay MUST additionally build and
+  run its e2e scenario under both supported sbt majors.
 
-## Stack Constraints
+Rationale: Maven Central is immutable; a wrong release cannot be taken back.
+
+### VI. Stack Constraints
 
 Technology stack is fixed. Exact versions are in `build.sbt` / `project/Dependencies.scala`
 (source of truth), and the default sbt major in `project/build.properties`. Changes require
 explicit authorization.
 
-| Concern | Value |
-|---------|-------|
-| Language | Scala 2.13.x |
-| Build tool | sbt 1.12.15 (default pin, publishes releases) **and** sbt 2.0.6 (verified secondary, `sbt --sbt-version 2.0.6 <task>`) |
-| Compile target | Java 17 (`--release 17`) |
-| CI runtime | Temurin 17 and 21 (matrix) |
-| Gatling | 3.13.x (`Provided` scope — MUST remain `Provided`) |
-| Core deps | PureConfig, Circe, json4s, Jackson, Scala Logging, Generex, JWT, fast-uuid |
-| Test infra | ScalaTest, JUnit 5 (sbt-jupiter-interface), Testcontainers |
-| Benchmarks | JMH (`sbt Jmh/run`) |
-| Code style | scalafmt (enforced; run `sbt scalafmtAll scalafmtSbt` before every commit) |
+- Language: Scala 2.13.x; compile target Java 17 (`--release 17`); CI runtime Temurin 17 and 21.
+- Gatling 3.13.x, `Provided` scope. Gatling MUST stay `Provided` — it is the host runtime, not a
+  bundled dependency.
+- Code style is scalafmt, enforced.
 
-Gatling MUST stay `Provided` — it is the host runtime, not a bundled dependency.
-
-## Development Workflow
-
-1. Branch from `main` for every change. No direct commits to `main` or `release/*`.
-2. Run `sbt scalafmtAll scalafmtSbt` before committing.
-3. CI gate: `sbt scalafmtCheckAll scalafmtSbtCheck compile "Test/testOnly"` MUST pass. Use
-   `testOnly`, never `test`: on sbt 2 `test` is `testQuick` and passes having run zero tests.
-4. Integration gate (when touching Redis, diagnostics, JWT): `sbt integration/testOnly`.
-5. PRs only — merge commits in PR branches are prohibited (rebase only); after a rebase,
-   update the PR branch with `git push --force-with-lease`. Force-pushing `main` or
-   `release/*` is prohibited.
-6. Commits MUST be semantic (conventional commits) and leave the build green.
-7. New or changed examples in `examples/` MUST compile against the published artifact
-   version, not a local snapshot, before release. The Scala/sbt overlay MUST additionally build and
-   run its e2e scenario under both supported sbt majors.
+Rationale: a version change in a published library changes what every user's build
+resolves and runs on.
 
 ## Governance
 
-This constitution supersedes all other agent and developer practices for this project.
-Operational guidance (commands, stack details, structure) lives in `AGENTS.md`; this
-document governs the non-negotiable rules and their rationale.
+- This constitution supersedes every other practice document in the repository; `AGENTS.md`
+  MUST agree with it, and where the two conflict this document wins. Operational guidance
+  (commands, stack details, structure) lives in `AGENTS.md`.
+- It is changed by a pull request that the maintainer merges.
+- Versioning: MAJOR — a principle is removed or redefined incompatibly; MINOR — a principle is
+  added or materially expanded; PATCH — wording with no change of meaning.
+- A plan's Constitution Check names only the principles the change touches.
+- A violation of a principle requires explicit justification in the plan's Complexity Tracking
+  table.
 
-**Amendment procedure**: Update this file, bump `CONSTITUTION_VERSION` per semantic
-versioning policy below, and propagate changes to affected templates and AGENTS.md.
-
-**Versioning policy**:
-- MAJOR: principle removed, redefined, or made incompatible with prior behavior.
-- MINOR: new principle or section added; materially expanded guidance.
-- PATCH: clarifications, wording, typo fixes, non-semantic refinements.
-
-**Compliance review**: Every PR MUST be evaluated against all five Core Principles.
-Violations require explicit justification in the plan's Complexity Tracking table
-before merging.
-
-**Version**: 1.3.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-06
+**Version**: 2.0.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-13

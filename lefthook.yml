@@ -12,6 +12,10 @@ pre-commit:
       glob: "*.{scala,sbt}"
       run: sbt -batch --server scalafmtAll scalafmtSbt
       stage_fixed: true
+    # the lint gate: it checks and changes nothing (TESTING.md, "Static analysis & gates")
+    - name: scalafix
+      glob: "*.scala"
+      run: sbt -batch --server "scalafixAll --check"
     - name: kotlin
       glob: "*.{kt,kts}"
       run: ktlint -F {staged_files}
