@@ -6,9 +6,9 @@ compatibility: "Requires spec-kit project structure with .specify/ directory"
 metadata:
   author: "github-spec-kit"
   source: "templates/commands/constitution.md"
+  version: "1.4.7"
 user-invocable: true
 disable-model-invocation: false
-model: opus
 ---
 
 

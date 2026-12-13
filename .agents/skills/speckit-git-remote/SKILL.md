@@ -5,6 +5,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: spec-kit-core
   source: git:commands/speckit.git.remote.md
+  version: 1.0.10
 ---
 
 # Detect Git Remote URL

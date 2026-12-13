@@ -24,10 +24,16 @@ object GeneratedPicatinnyFeeders {
 
     fun dates() = GeneratedFeeder(
         field("createdAt", formatDate(datePast(30), "yyyy-MM-dd")),
-        field("validFrom", formatDate(dateBetween(
-            java.time.LocalDate.of(2026, 1, 1),
-            java.time.LocalDate.of(2026, 6, 30),
-        ), "yyyy-MM-dd")),
+        field(
+            "validFrom",
+            formatDate(
+                dateBetween(
+                    java.time.LocalDate.of(2026, 1, 1),
+                    java.time.LocalDate.of(2026, 6, 30),
+                ),
+                "yyyy-MM-dd",
+            ),
+        ),
         field("validTo", formatDate(dateFuture(90), "yyyy-MM-dd")),
     )
 

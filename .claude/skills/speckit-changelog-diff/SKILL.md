@@ -5,7 +5,9 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: Quratulain-bilal
   source: changelog:commands/speckit.changelog.diff.md
-model: sonnet
+  version: 1.0.0
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Changelog Diff

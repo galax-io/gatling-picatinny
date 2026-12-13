@@ -54,7 +54,7 @@ object Dependencies {
 
   lazy val jackson: Seq[ModuleID] = Seq(
     "com.fasterxml.jackson.dataformat" % "jackson-dataformat-yaml" % "2.23.0",
-    "com.fasterxml.jackson.core"       % "jackson-core"            % "2.22.4",
+    "com.fasterxml.jackson.core"       % "jackson-core"            % "2.23.0",
   )
   // NOTE (hygiene report #276): jackson-databind is used directly (Assertions.java's
   // ObjectMapper) but is DELIBERATELY left undeclared/transitive here — declaring it explicitly
@@ -100,15 +100,14 @@ object Dependencies {
   // National-ID generation via libraries so Faker emits values with real, validator-passing checksums.
   // Runtime deps (used in main Faker). Authorized 2026-06-23.
   lazy val idValidation: Seq[ModuleID] = Seq(
-    "org.iban4j"             % "iban4j"             % "3.2.14-RELEASE", // valid IBAN (ISO 7064 Mod 97-10)
-    "it.kamaladafrica"       % "codice-fiscale"     % "1.6.0",          // valid Italian codice fiscale
-    "io.github.viepovsky"    % "pesel"              % "2.0.2",          // valid Polish PESEL (gen + validate), 0 deps
-    "br.com.caelum.stella"   % "caelum-stella-core" % "2.2.2",          // valid Brazilian CPF / CNPJ (gen + validate), 0 deps
-    "com.github.mkyrychenko" % "vin-utils"          % "1.1.0",          // valid vehicle VIN (mod-11)
+    "org.iban4j"             % "iban4j"            % "3.2.14-RELEASE", // valid IBAN (ISO 7064 Mod 97-10)
+    "it.kamaladafrica"       % "codice-fiscale"    % "1.6.0",          // valid Italian codice fiscale
+    "io.github.viepovsky"    % "pesel"             % "2.0.2",          // valid Polish PESEL (gen + validate), 0 deps
+    "com.github.mkyrychenko" % "vin-utils"         % "1.1.0",          // valid vehicle VIN (mod-11)
     // commons-validator: ISBN / EAN / Luhn check-digit computation (routines.checkdigit). Exclude
     // transitive deps unused by the check-digit routines. Also exclude commons-collections 3.2.2
     // (CVE-2015-6420 gadget) — the check-digit package does not use the collections API.
-    ("commons-validator"     % "commons-validator"  % "1.11.0")
+    ("commons-validator"     % "commons-validator" % "1.11.0")
       .exclude("commons-beanutils", "commons-beanutils")
       .exclude("commons-digester", "commons-digester")
       .exclude("commons-logging", "commons-logging")
@@ -116,19 +115,20 @@ object Dependencies {
       .exclude("commons-collections", "commons-collections"),
   )
 
-  // Validate-only TEST oracles: dev.personnummer (Swedish personnummer) and Hibernate Validator's
-  // official @INN constraint (Russian INN, 10/12-digit FTS checksum). Used with ParameterMessageInterpolator
-  // so no Jakarta EL implementation is needed.
+  // Validate-only TEST oracles: dev.personnummer (Swedish personnummer), Hibernate Validator's
+  // official @INN constraint (Russian INN, 10/12-digit FTS checksum) and Caelum Stella's CPF / CNPJ validators.
+  // Used with ParameterMessageInterpolator so no Jakarta EL implementation is needed.
   lazy val idValidationTest: Seq[ModuleID] = Seq(
+    "br.com.caelum.stella"    % "caelum-stella-core"  % "2.2.2"       % Test,
     "dev.personnummer"        % "personnummer"        % "3.5.0"       % Test,
-    "org.hibernate.validator" % "hibernate-validator" % "9.1.6.Final" % Test,
+    "org.hibernate.validator" % "hibernate-validator" % "9.2.0.Final" % Test,
   )
 
   lazy val circeDeps: Seq[ModuleID] = Seq(
-    "io.circe" %% "circe-core"    % "0.15.0-M1",
-    "io.circe" %% "circe-generic" % "0.15.0-M1",
-    "io.circe" %% "circe-parser"  % "0.15.0-M1",
-    "io.circe" %% "circe-yaml"    % "1.15.0",
+    "io.circe" %% "circe-core"    % "0.14.17",
+    "io.circe" %% "circe-generic" % "0.14.17",
+    "io.circe" %% "circe-parser"  % "0.14.17",
+    "io.circe" %% "circe-yaml"    % "0.16.1",
   )
 
   lazy val testcontainers: Seq[ModuleID] = Seq(
@@ -140,7 +140,7 @@ object Dependencies {
   // sets `publish / skip := true` — that is what keeps it out of the POM now that the `it`
   // configuration is gone (spec 012).
   lazy val jdbcDrivers: Seq[ModuleID] = Seq(
-    "org.postgresql" % "postgresql" % "42.7.14" % Test,
+    "org.postgresql" % "postgresql" % "42.7.15" % Test,
   )
 
   // Root project's test bundle. Testcontainers + the JDBC driver deliberately are NOT here: they
