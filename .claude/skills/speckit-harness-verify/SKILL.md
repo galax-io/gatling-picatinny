@@ -5,7 +5,9 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: formin
   source: harness:commands/speckit.harness.verify.md
-model: opus
+  version: 1.0.0
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Claim Verification

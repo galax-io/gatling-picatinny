@@ -5,7 +5,9 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: Quratulain-bilal
   source: spectest:commands/speckit.spectest.plan.md
-model: opus
+  version: 1.0.0
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Generate Test Plan

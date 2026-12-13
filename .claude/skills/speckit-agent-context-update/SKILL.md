@@ -5,7 +5,9 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: spec-kit-core
   source: agent-context:commands/speckit.agent-context.update.md
-model: sonnet
+  version: 1.0.3
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Update Coding Agent Context

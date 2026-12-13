@@ -18,8 +18,8 @@ import org.galaxio.gatling.javaapi.Feeders.RandomSNILSFeeder
 import org.galaxio.gatling.javaapi.Feeders.RandomStringFeeder
 import org.galaxio.gatling.javaapi.Feeders.RandomUUIDFeeder
 import org.galaxio.gatling.javaapi.Feeders.RegexFeeder
-import org.galaxio.gatling.javaapi.Feeders.SequentialFeeder
 import org.galaxio.gatling.javaapi.Feeders.SeparatedValuesFeeder
+import org.galaxio.gatling.javaapi.Feeders.SequentialFeeder
 import org.galaxio.gatling.javaapi.utils.phone.PhoneFormatBuilder
 import org.galaxio.gatling.javaapi.utils.phone.TypePhone
 import java.time.LocalDateTime
@@ -33,15 +33,24 @@ import kotlin.random.Random
 object PicatinnyFeeders {
 
     private val ruMobileFormat = PhoneFormatBuilder.apply(
-        "+7", 10, listOf("903", "906"), "+X XXX XXX-XX-XX", listOf("123", "321"),
+        "+7",
+        10,
+        listOf("903", "906"),
+        "+X XXX XXX-XX-XX",
+        listOf("123", "321"),
     )
 
     val uuid = RandomUUIDFeeder("uuid")
     val currentDate = CurrentDateFeeder("currentDate", DateTimeFormatter.ISO_LOCAL_DATE)
     val randomDate = RandomDateFeeder("randomDate", 3, 1)
     val dateRange = RandomDateRangeFeeder(
-        "rangeFrom", "rangeTo", 2L, "yyyy-MM-dd",
-        LocalDateTime.now(), ChronoUnit.DAYS, ZoneId.of("UTC"),
+        "rangeFrom",
+        "rangeTo",
+        2L,
+        "yyyy-MM-dd",
+        LocalDateTime.now(),
+        ChronoUnit.DAYS,
+        ZoneId.of("UTC"),
     )
     val digit = RandomDigitFeeder("digit")
     val customValue = CustomFeeder("customValue") { "custom-${Random.nextInt(1000)}" }

@@ -5,7 +5,9 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: formin
   source: harness:commands/speckit.harness.status.md
-model: sonnet
+  version: 1.0.0
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Harness Status — Budget-Aware Context Rendering

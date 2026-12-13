@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Inject WireMock dependency before the last </dependencies> in a Maven pom.xml."""
+
 import sys
 
 project_dir = sys.argv[1]

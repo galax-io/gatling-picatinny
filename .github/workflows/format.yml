@@ -1,0 +1,54 @@
+name: format
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: shell and Python formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+
+      - name: Install shfmt (pinned)
+        run: go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
+
+      - name: Install ruff (pinned)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          enable-cache: false
+
+      - name: Check shell formatting
+        run: |
+          git ls-files -z '*.sh' ':!.specify' ':!.claude/skills' ':!.agents/skills' |
+            xargs -0r "$(go env GOPATH)/bin/shfmt" -i 2 -ci -d
+
+      - name: Check Python formatting
+        run: |
+          uv tool install ruff==0.17.6
+          git ls-files -z '*.py' ':!.specify' ':!.claude/skills' ':!.agents/skills' |
+            xargs -0r "$HOME/.local/bin/ruff" format --check
+
+      - name: Install ktlint (pinned)
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/ktlint" https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint
+          echo "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75  $RUNNER_TEMP/ktlint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/ktlint"
+
+      - name: Check Kotlin formatting
+        run: '"$RUNNER_TEMP/ktlint" "**/*.kt" "**/*.kts"'
