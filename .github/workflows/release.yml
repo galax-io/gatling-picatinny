@@ -12,6 +12,8 @@ permissions:
   contents: write
   security-events: write
 
+cache-mode: none
+
 env:
   SBT_OPTS: -Dsbt.color=true -Dsbt.log.noformat=false -Dsbt.supershell=false
   JAVA_OPTS: -Xms2G -Xmx2G -Xss4M -XX:+UseG1GC
@@ -21,7 +23,7 @@ jobs:
   release:
     name: Release (tag-driven)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
