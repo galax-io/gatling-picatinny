@@ -66,7 +66,7 @@ object Dependencies {
   // it. Accept the "undeclared" finding here rather than repeat that regression.
 
   lazy val scalaLogging: Seq[ModuleID] = Seq(
-    "com.typesafe.scala-logging" %% "scala-logging" % "3.9.6",
+    "com.typesafe.scala-logging" %% "scala-logging" % "4.0.0",
     // scala-logging macros expand to direct slf4j API calls in our bytecode (hygiene report #276)
     "org.slf4j"                   % "slf4j-api"     % "2.0.20",
   )
