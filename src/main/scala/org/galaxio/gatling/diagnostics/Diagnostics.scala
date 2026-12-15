@@ -20,14 +20,13 @@ object Diagnostics extends StrictLogging {
     * apply to JVM args. Any other arg keeps its text, with the userinfo of URLs masked.
     */
   private[diagnostics] def redactArg(arg: String, masking: ConfigValueMasking): String =
-    Option(arg)
-      .filter(_.startsWith("-D"))
-      .map(_.drop(2))
+    Option
+      .when(arg.startsWith("-D"))(arg.drop(2))
       .flatMap(splitKeyValue)
       .collect {
         case (key, separator) if masking.isSensitive(key) => s"-D$key$separator${masking.placeholder}"
       }
-      .getOrElse(Option(arg).fold(arg)(masking.redactUrlUserInfo))
+      .getOrElse(masking.redactUrlUserInfo(arg))
 
   /** Split a `-D` body into `(key, separator)` at the first `=`/`:`, or `None` when there is no value (key stays intact). */
   private def splitKeyValue(body: String): Option[(String, Char)] =
