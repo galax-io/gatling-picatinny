@@ -39,7 +39,13 @@ private[gatling] final class ConfigValueMasking(
   }
 
   def displayValue(path: String, value: Any): String =
-    if (isSensitive(path)) replacement else String.valueOf(value)
+    if (isSensitive(path)) replacement else redactUrlUserInfo(String.valueOf(value))
+
+  /** Replace the userinfo of every `scheme://userinfo@host` in free text. The userinfo runs to the LAST `@` before the next
+    * `/`, `?`, `#`, quote or white space, so a password that contains `@` is covered; text without `://` is untouched.
+    */
+  def redactUrlUserInfo(text: String): String =
+    ConfigValueMasking.UserInfoInText.matcher(text).replaceAll(Matcher.quoteReplacement(s"://$replacement@"))
 
   /** The placeholder this instance substitutes for sensitive values (built-in `******` unless overridden in config). */
   def placeholder: String = replacement
@@ -95,6 +101,9 @@ private[gatling] object ConfigValueMasking {
 
   val Replacement: String = "******"
 
+  /** `://` followed by anything up to the last `@` before a delimiter; linear, as the delimiters bound each run. */
+  private val UserInfoInText: Pattern = Pattern.compile("(?U)://[^/?#\\s\"]*@")
+
   private val ExtraKeysPath      = "picatinny.redaction.additionalSensitiveKeys"
   private val ReplacementCfgPath = "picatinny.redaction.replacement"
 
@@ -109,6 +118,7 @@ private[gatling] object ConfigValueMasking {
   def isSensitive(path: String): Boolean             = builtin.isSensitive(path)
   def displayValue(path: String, value: Any): String = builtin.displayValue(path, value)
   def displayConfig(cfg: Config): String             = builtin.displayConfig(cfg)
+  def redactUrlUserInfo(text: String): String        = builtin.redactUrlUserInfo(text)
 
   /** Build a config-aware masking instance: built-in terms MERGED with `picatinny.redaction.additionalSensitiveKeys` (never
     * replaced; user terms join the compound set). An absent block falls back to the built-in floor. The placeholder may be

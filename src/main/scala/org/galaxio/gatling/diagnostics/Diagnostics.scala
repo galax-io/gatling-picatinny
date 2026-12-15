@@ -27,7 +27,7 @@ object Diagnostics extends StrictLogging {
       .collect {
         case (key, separator) if masking.isSensitive(key) => s"-D$key$separator${masking.placeholder}"
       }
-      .getOrElse(arg)
+      .getOrElse(masking.redactUrlUserInfo(arg))
 
   /** Split a `-D` body into `(key, separator)` at the first `=`/`:`, or `None` when there is no value (key stays intact). */
   private def splitKeyValue(body: String): Option[(String, Char)] =

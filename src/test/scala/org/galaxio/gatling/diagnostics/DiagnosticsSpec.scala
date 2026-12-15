@@ -303,6 +303,14 @@ class DiagnosticsSpec extends AnyWordSpec with Matchers with OptionValues {
       Diagnostics.redactArg("-Dpassword:hunter2", masking) shouldBe "-Dpassword:******"
     }
 
+    "redact URL userinfo in JVM arguments (FR-003)" in {
+      val masking = ConfigValueMasking.builtin
+      Diagnostics.redactArg("-DbaseUrl=https://user:<password>@host/p", masking) shouldBe "-DbaseUrl=https://******@host/p"
+      Diagnostics.redactArg("-javaagent:/a.jar=https://user:<password>@host", masking) shouldBe
+        "-javaagent:/a.jar=https://******@host"
+      Diagnostics.redactArg("-Dpassword=https://user:<password>@host", masking) shouldBe "-Dpassword=******"
+    }
+
     "honor config-extended terms and replacement for -D args (FR-002/FR-012)" in {
       val masking = ConfigValueMasking.fromConfig(
         ConfigFactory.parseString(

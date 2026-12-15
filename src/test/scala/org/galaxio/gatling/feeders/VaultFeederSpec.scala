@@ -1,5 +1,6 @@
 package org.galaxio.gatling.feeders
 
+import org.galaxio.gatling.testutil.LogCapture
 import org.json4s.DefaultFormats
 import org.json4s.native.JsonMethods.parse
 import org.scalatest.matchers.should.Matchers
@@ -71,6 +72,17 @@ class VaultFeederSpec extends AnyWordSpec with Matchers {
       }
       thrown.getMessage should include("Failed to extract secret data")
       thrown.getMessage should include("mypath")
+    }
+  }
+
+  "VaultFeeder.warnIfNotHttps" should {
+    "mask the userinfo of the URL in the plaintext HTTP warning" in {
+      val warns = LogCapture.warns("org.galaxio.gatling.feeders") {
+        VaultFeeder.warnIfNotHttps("http://user:$VAULT_PASSWORD@vault.example:8200")
+      }
+      warns should have size 1
+      warns.head should include("'http://******@vault.example:8200'")
+      warns.head should not include "VAULT_PASSWORD"
     }
   }
 

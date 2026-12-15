@@ -2,6 +2,7 @@ package org.galaxio.gatling.feeders
 
 import com.typesafe.scalalogging.LazyLogging
 import io.gatling.core.feeder.Record
+import org.galaxio.gatling.config.ConfigValueMasking
 import org.galaxio.gatling.utils.THttpClient
 import org.json4s.native.JsonMethods.{compact, parse, render}
 import org.json4s.{DefaultFormats, Extraction, JValue}
@@ -204,10 +205,10 @@ object VaultFeeder extends LazyLogging {
       scheme == "http" && !loopbackHosts.contains(host)
     }.getOrElse(false)
 
-  private def warnIfNotHttps(vaultUrl: String): Unit =
+  private[feeders] def warnIfNotHttps(vaultUrl: String): Unit =
     if (isUnsafeVaultUrl(vaultUrl))
       logger.warn(
-        s"VaultFeeder: vaultUrl '$vaultUrl' uses plaintext HTTP — credentials will be sent unencrypted. " +
+        s"VaultFeeder: vaultUrl '${ConfigValueMasking.redactUrlUserInfo(vaultUrl)}' uses plaintext HTTP — credentials will be sent unencrypted. " +
           "Use HTTPS for non-local hosts.",
       )
 
