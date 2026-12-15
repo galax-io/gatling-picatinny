@@ -82,8 +82,10 @@ object RandomDataGenerators {
     * @throws java.lang.IllegalArgumentException
     *   if `length` is less than or equal to 0
     */
-  def alphanumericString(length: Int): String =
+  def alphanumericString(length: Int): String = {
+    validateLength(length)
     Random.alphanumeric.take(length).mkString
+  }
 
   /** Generates a random string of letters with the specified length.
     *
