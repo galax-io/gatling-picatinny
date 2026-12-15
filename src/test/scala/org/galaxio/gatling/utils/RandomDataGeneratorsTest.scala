@@ -11,7 +11,8 @@ import scala.annotation.nowarn
 
 // Regression coverage for the deprecated RandomDataGenerators helpers (randomString, randomUUID,
 // randomValue, randomDate). These tests intentionally exercise the deprecated API for as long as
-// it remains in the published surface; remove them together with the deprecated methods.
+// it remains in the published surface; remove them together with the deprecated methods, but keep the
+// alphanumericString tests: that method is not deprecated.
 @nowarn("cat=deprecation")
 class RandomDataGeneratorsTest extends AnyWordSpec with Matchers with ScalaCheckDrivenPropertyChecks {
 

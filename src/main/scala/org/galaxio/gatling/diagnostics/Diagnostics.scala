@@ -17,7 +17,7 @@ object Diagnostics extends StrictLogging {
 
   /** Redact the value of a sensitive `-Dkey=value` (or `-Dkey:value`) JVM argument, keeping the key visible. Uses the SAME
     * config-aware masking instance as config logging, so `picatinny.redaction.additionalSensitiveKeys` / `replacement` also
-    * apply to JVM args. Non-`-D` or value-less args pass through unchanged.
+    * apply to JVM args. Any other arg keeps its text, with the userinfo of URLs masked.
     */
   private[diagnostics] def redactArg(arg: String, masking: ConfigValueMasking): String =
     Option(arg)
@@ -27,7 +27,7 @@ object Diagnostics extends StrictLogging {
       .collect {
         case (key, separator) if masking.isSensitive(key) => s"-D$key$separator${masking.placeholder}"
       }
-      .getOrElse(masking.redactUrlUserInfo(arg))
+      .getOrElse(Option(arg).fold(arg)(masking.redactUrlUserInfo))
 
   /** Split a `-D` body into `(key, separator)` at the first `=`/`:`, or `None` when there is no value (key stays intact). */
   private def splitKeyValue(body: String): Option[(String, Char)] =

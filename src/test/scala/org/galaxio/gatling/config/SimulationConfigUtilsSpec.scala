@@ -263,6 +263,13 @@ class ConfigValueMaskingSpec extends AnyWordSpec with Matchers {
       malformed should not include "user:p"
     }
 
+    "strip the whole password from the banner URL when it contains @, and from a URL in the query" in {
+      ConfigValueMasking.redactUserInfo("https://user:<pa@ss>@host:8080/p") shouldBe "https://******@host:8080/p"
+      ConfigValueMasking.redactUserInfo("https://user:pa@ss@localhost/p") shouldBe "https://******@localhost/p"
+      ConfigValueMasking.redactUserInfo("https://host?next=https://u:pass@localhost/x") shouldBe
+        "https://host?next=https://******@localhost/x"
+    }
+
     "mask the logged param value at the config sink and leave others visible (FR-001)" in {
       val utils   = SimulationConfigUtils(
         ConfigFactory.parseString("""db { password = "s3cr3t", url = "http://localhost" }"""),
