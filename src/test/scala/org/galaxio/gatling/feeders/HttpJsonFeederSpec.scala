@@ -1,6 +1,7 @@
 package org.galaxio.gatling.feeders
 
-import org.galaxio.gatling.utils.{HttpGetter, HttpResult}
+import org.galaxio.gatling.testutil.LogCapture
+import org.galaxio.gatling.utils.{HttpClientException, HttpGetter, HttpMethod, HttpResult}
 import org.scalamock.scalatest.MockFactory
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -106,6 +107,54 @@ class HttpJsonFeederSpec extends AnyWordSpec with Matchers with MockFactory {
         a[org.json4s.ParserUtil.ParseException] should be thrownBy {
           HttpJsonFeeder.fetch(getter, url, List("key"), Seq.empty)
         }
+      }
+    }
+
+    "given a non-2xx response" should {
+
+      "throw HttpClientException before parsing, whatever the body is" in {
+        List(
+          199 -> """{"key":"v"}""",
+          302 -> "",
+          404 -> "<html>not found</html>",
+          500 -> """{"key":"v"}""",
+        ).foreach { case (status, body) =>
+          val getter = mock[HttpGetter]
+          (getter.get _).expects(url, Seq("h", "v")).returning(HttpResult(status, body)).once()
+
+          val ex = the[HttpClientException] thrownBy HttpJsonFeeder.fetch(getter, url, List("key"), Seq("h", "v"))
+          ex.method shouldBe HttpMethod.Get
+          ex.uri shouldBe url
+          ex.statusCode shouldBe status
+          ex.getMessage shouldBe s"HTTP GET $url failed with status $status: $body"
+        }
+      }
+
+      "still return the record for the upper 2xx bound" in {
+        val getter = mock[HttpGetter]
+        (getter.get _).expects(url, Seq.empty[String]).returning(HttpResult(299, """{"a":"1"}""")).once()
+        HttpJsonFeeder.fetch(getter, url, List("a", "b"), Seq.empty) shouldBe IndexedSeq(Map("a" -> "1"))
+      }
+    }
+
+    "none of the requested keys is found" should {
+
+      "warn once with the requested and available keys, and return an empty record" in {
+        val getter                = getterReturning("""{"error":"denied"}""")
+        var result: IndexedSeq[_] = IndexedSeq.empty
+        val warns                 = LogCapture.warns("org.galaxio.gatling.feeders") {
+          result = HttpJsonFeeder.fetch(getter, url, List("token"), Seq.empty)
+        }
+        result shouldBe IndexedSeq(Map.empty)
+        warns should have size 1
+        warns.head should (include("[token]") and include("[error]") and not include "denied")
+      }
+
+      "not warn when no keys are requested" in {
+        val getter = getterReturning("""{"error":"denied"}""")
+        LogCapture.warns("org.galaxio.gatling.feeders") {
+          HttpJsonFeeder.fetch(getter, url, Nil, Seq.empty)
+        } shouldBe empty
       }
     }
   }

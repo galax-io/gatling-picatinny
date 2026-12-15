@@ -1,7 +1,8 @@
 package org.galaxio.gatling.feeders
 
+import com.typesafe.scalalogging.LazyLogging
 import io.gatling.core.feeder.Record
-import org.galaxio.gatling.utils.{HttpGetter, THttpClient}
+import org.galaxio.gatling.utils.{HttpClientException, HttpGetter, HttpMethod, THttpClient}
 import org.json4s.native.JsonMethods
 import org.json4s.{DefaultFormats, Formats, JValue}
 
@@ -10,7 +11,7 @@ import org.json4s.{DefaultFormats, Formats, JValue}
   * Use this for small configuration or test-data APIs. Non-string top-level fields (numbers, booleans, null) are converted to
   * their string representation; richer JSON transformations should be performed before values reach the feeder boundary.
   */
-object HttpJsonFeeder {
+object HttpJsonFeeder extends LazyLogging {
 
   private lazy val sharedClient: THttpClient = THttpClient()
   private implicit val formats: Formats      = DefaultFormats
@@ -23,6 +24,9 @@ object HttpJsonFeeder {
     *   top-level JSON field names to extract
     * @param headers
     *   optional HTTP headers as alternating `name, value, name, value, ...`
+    * @throws org.galaxio.gatling.utils.HttpClientException
+    *   if the response status is not 2xx; the message holds the full URL and up to 500 characters of the body. If none of the
+    *   requested keys is found, a warning is logged and the record is empty
     */
   def apply(
       url: String,
@@ -43,12 +47,19 @@ object HttpJsonFeeder {
     require(url.nonEmpty, "URL must be non-empty")
     require(Option(keys).isDefined, "Keys list must not be null")
 
-    val response = client.get(url, headers).body
-    val json     = JsonMethods.parse(response)
-    val data     = extractFields(json)
-    val keySet   = keys.toSet
+    val result = client.get(url, headers)
+    if (!result.isSuccess) throw HttpClientException(HttpMethod.Get, url, result.statusCode, result.body)
 
-    IndexedSeq(data.view.filterKeys(keySet.contains).toMap)
+    val data   = extractFields(JsonMethods.parse(result.body))
+    val keySet = keys.toSet
+    val record = data.view.filterKeys(keySet.contains).toMap
+    if (record.isEmpty && keys.nonEmpty)
+      logger.warn(
+        s"None of the requested keys [${keys.mkString(", ")}] were found in the JSON response. " +
+          s"Available keys: [${data.keys.mkString(", ")}]",
+      )
+
+    IndexedSeq(record)
   }
 
   private def extractFields(json: JValue): Record[String] =
