@@ -25,6 +25,12 @@ class HttpJsonFeederSpec extends AnyWordSpec with Matchers with MockFactory {
 
     "given valid JSON" should {
 
+      "return the record for the upper 2xx bound" in {
+        val getter = mock[HttpGetter]
+        (getter.get _).expects(url, Seq.empty[String]).returning(HttpResult(299, """{"a":"1"}""")).once()
+        HttpJsonFeeder.fetch(getter, url, List("a", "b"), Seq.empty) shouldBe IndexedSeq(Map("a" -> "1"))
+      }
+
       "extract string fields" in {
         val getter = getterReturning("""{"name":"alice","city":"NY"}""")
         HttpJsonFeeder.fetch(getter, url, List("name", "city"), Seq.empty) shouldBe
@@ -128,12 +134,6 @@ class HttpJsonFeederSpec extends AnyWordSpec with Matchers with MockFactory {
           ex.statusCode shouldBe status
           ex.getMessage shouldBe s"HTTP GET $url failed with status $status: $body"
         }
-      }
-
-      "still return the record for the upper 2xx bound" in {
-        val getter = mock[HttpGetter]
-        (getter.get _).expects(url, Seq.empty[String]).returning(HttpResult(299, """{"a":"1"}""")).once()
-        HttpJsonFeeder.fetch(getter, url, List("a", "b"), Seq.empty) shouldBe IndexedSeq(Map("a" -> "1"))
       }
     }
 

@@ -16,7 +16,8 @@ object HttpJsonFeeder extends LazyLogging {
   private lazy val sharedClient: THttpClient = THttpClient()
   private implicit val formats: Formats      = DefaultFormats
 
-  /** Fetches JSON from an HTTP GET endpoint and extracts selected top-level fields into a feeder record.
+  /** Fetches JSON from an HTTP GET endpoint and extracts selected top-level fields into a feeder record. If none of the
+    * requested keys is found, a warning is logged and the record is empty.
     *
     * @param url
     *   full URL to fetch
@@ -25,8 +26,7 @@ object HttpJsonFeeder extends LazyLogging {
     * @param headers
     *   optional HTTP headers as alternating `name, value, name, value, ...`
     * @throws org.galaxio.gatling.utils.HttpClientException
-    *   if the response status is not 2xx; the message holds the full URL and up to 500 characters of the body. If none of the
-    *   requested keys is found, a warning is logged and the record is empty
+    *   if the response status is not 2xx; the message holds the full URL and up to 500 characters of the body
     */
   def apply(
       url: String,
