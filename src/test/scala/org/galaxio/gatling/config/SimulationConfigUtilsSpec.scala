@@ -279,5 +279,48 @@ class ConfigValueMaskingSpec extends AnyWordSpec with Matchers {
       val urlLine = logs.find(_.contains("db.url")).getOrElse("")
       urlLine should include("http://localhost")
     }
+
+    "mask URL userinfo in the logged string, list and block values (FR-001, FR-002)" in {
+      val utils = SimulationConfigUtils(
+        ConfigFactory.parseString(
+          """baseUrl = "https://user:<password>@host:8080/api"
+            |urls = ["https://a:<password>@h1", "https://b:<password>@h2"]
+            |app { http { baseAuthUrl = "https://user:<password>@auth/x", token = "t" } }
+            |""".stripMargin,
+        ),
+      )
+      val logs  = LogCapture
+        .infoEvents("org.galaxio.gatling.config.SimulationConfigUtils") {
+          utils.get[String]("baseUrl")
+          utils.get[List[String]]("urls")
+          utils.get[com.typesafe.config.Config]("app")
+        }
+        .map(_.getFormattedMessage)
+      logs should contain("Simulation param for baseUrl is set to: https://******@host:8080/api")
+      logs should contain("Simulation param for urls is set to: List(https://******@h1, https://******@h2)")
+      logs should contain(
+        "Simulation param for app is set to: http.baseAuthUrl = https://******@auth/x\nhttp.token = ******",
+      )
+    }
+
+    "redact URL userinfo in free text and leave other @ uses alone (FR-001)" in {
+      val masked = Map(
+        "https://user:<pa@ss>@host/x"                             -> "https://******@host/x",
+        "https://a:<password>@h1,https://b:<password>@h2"         -> "https://******@h1,https://******@h2",
+        "https://host?next=https://u:<password>@other/x"          -> "https://host?next=https://******@other/x",
+        "ssh://git@host/x"                                        -> "ssh://******@host/x",
+        """["https://user:<password>@host","john@example.org"]""" -> """["https://******@host","john@example.org"]""",
+      )
+      masked.foreach { case (in, out) => ConfigValueMasking.redactUrlUserInfo(in) shouldBe out }
+
+      List(
+        """["https://host","john@example.org"]""",
+        "git@host:org/repo",
+        "https://host/p?mail=a@b.c",
+        "https://host/users/@me?x=a@b",
+        "John Doe <john@example.org>",
+        "https://host#frag@x",
+      ).foreach(text => ConfigValueMasking.redactUrlUserInfo(text) shouldBe text)
+    }
   }
 }
