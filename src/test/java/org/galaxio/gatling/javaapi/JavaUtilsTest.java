@@ -1,6 +1,7 @@
 package org.galaxio.gatling.javaapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.galaxio.gatling.javaapi.utils.IntensityConverter.getIntensityFromString;
 import static org.galaxio.gatling.javaapi.utils.IntensityConverter.rph;
 import static org.galaxio.gatling.javaapi.utils.IntensityConverter.rpm;
@@ -52,6 +53,11 @@ class JavaUtilsTest {
         assertThat(RandomDataGenerators.randomDigit(3_000_000_000L, 3_000_000_005L)).isBetween(3_000_000_000L, 3_000_000_005L);
         assertThat(RandomDataGenerators.randomDigit(2.5, 3.6)).isBetween(2.5, 3.6);
         assertThat(RandomDataGenerators.randomDigit(2.5f, 3.6f)).isBetween(2.5f, 3.6f);
+    }
+
+    @Test
+    void shouldRejectNonPositiveAlphanumericLengthThroughJavaFacade() {
+        assertThatThrownBy(() -> RandomDataGenerators.alphanumericString(0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

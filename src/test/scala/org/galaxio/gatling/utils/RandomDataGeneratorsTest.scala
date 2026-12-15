@@ -33,6 +33,19 @@ class RandomDataGeneratorsTest extends AnyWordSpec with Matchers with ScalaCheck
     }
   }
 
+  "RandomDataGenerators.alphanumericString" should {
+    "reject a length that is not positive, like digitString" in {
+      List(0, -1).foreach { length =>
+        val thrown = the[IllegalArgumentException] thrownBy RandomDataGenerators.alphanumericString(length)
+        thrown.getMessage shouldBe (the[IllegalArgumentException] thrownBy RandomDataGenerators.digitString(length)).getMessage
+      }
+    }
+
+    "generate an alphanumeric string of a valid length" in {
+      RandomDataGenerators.alphanumericString(8) should fullyMatch regex "[A-Za-z0-9]{8}"
+    }
+  }
+
   "RandomDataGenerators.randomUUID" should {
     "generate canonical lowercase UUID strings" in {
       RandomDataGenerators.randomUUID should fullyMatch regex "[a-f0-9]{8}(-[a-f0-9]{4}){4}[a-f0-9]{8}"
