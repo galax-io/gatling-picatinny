@@ -131,30 +131,18 @@ private[gatling] object ConfigValueMasking {
   }
 
   /** Strip URL userinfo (`user:password@`) before logging. Fail-safe: never throws, never returns the raw credential.
-    *   - parses with [[java.net.URI]]; if userinfo present, replaces the FIRST `userinfo@` run with the placeholder
+    *   - parses with [[java.net.URI]]: every `://userinfo@` is masked as in `redactUrlUserInfo`, a URL in the query included
     *   - parsed but no userinfo → original returned unchanged (incl. opaque URIs like `mailto:`)
     *   - unparseable → regex strip, then a conservative fully-redacted placeholder if even that fails to match
     *   - `null` input → empty string (callers log the result; never a NPE)
     */
   def redactUserInfo(raw: String): String =
     Option(raw).fold("") { value =>
-      Try(new URI(value)).fold(
-        _ => fallbackRedact(value),
-        uri =>
-          userInfoOf(uri)
-            .filter(_.nonEmpty)
-            .fold(value)(userInfo =>
-              value.replaceFirst(Pattern.quote(s"$userInfo@"), Matcher.quoteReplacement(s"$Replacement@")),
-            ),
-      )
+      Try(new URI(value)).fold(_ => fallbackRedact(value), _ => redactUrlUserInfo(value))
     }
 
-  private def userInfoOf(uri: URI): Option[String] =
-    Option(uri.getRawUserInfo)
-      .orElse(Option(uri.getRawAuthority).filter(_.contains('@')).map(_.takeWhile(_ != '@')))
-
   private def fallbackRedact(value: String): String =
-    value.replaceFirst("://[^/@\\s]*@", s"://$Replacement@") match {
+    value.replaceAll("://[^/\\s]*@", s"://$Replacement@") match {
       case stripped if stripped != value => stripped
       case _ if value.contains('@')      => Replacement
       case unchanged                     => unchanged
