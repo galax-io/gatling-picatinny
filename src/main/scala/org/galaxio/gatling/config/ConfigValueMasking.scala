@@ -42,7 +42,8 @@ private[gatling] final class ConfigValueMasking(
     if (isSensitive(path)) replacement else redactUrlUserInfo(String.valueOf(value))
 
   /** Replace the userinfo of every `scheme://userinfo@host` in free text. The userinfo runs to the LAST `@` before the next
-    * `/`, `?`, `#`, quote or white space, so a password that contains `@` is covered; text without `://` is untouched.
+    * `/`, `?`, `#`, closing quote or white space, so a password that contains `@` or `"` is covered; a quote closes a value
+    * when `,` `;` `:` `]` `}` or `)` follows it. Text without `://` is untouched.
     */
   def redactUrlUserInfo(text: String): String =
     ConfigValueMasking.UserInfoInText.matcher(text).replaceAll(Matcher.quoteReplacement(s"://$replacement@"))
@@ -102,7 +103,7 @@ private[gatling] object ConfigValueMasking {
   val Replacement: String = "******"
 
   /** `://` followed by anything up to the last `@` before a delimiter; linear, as the delimiters bound each run. */
-  private val UserInfoInText: Pattern = Pattern.compile("(?U)://[^/?#\\s\"]*@")
+  private val UserInfoInText: Pattern = Pattern.compile("(?U)://(?:(?!\"[,;:\\]})])[^/?#\\s])*@")
 
   private val ExtraKeysPath      = "picatinny.redaction.additionalSensitiveKeys"
   private val ReplacementCfgPath = "picatinny.redaction.replacement"
@@ -131,14 +132,18 @@ private[gatling] object ConfigValueMasking {
   }
 
   /** Strip URL userinfo (`user:password@`) before logging. Fail-safe: never throws, never returns the raw credential.
-    *   - parses with [[java.net.URI]]: every `://userinfo@` is masked as in `redactUrlUserInfo`, a URL in the query included
+    *   - parses with [[java.net.URI]]: every `://userinfo@` is masked as in `redactUrlUserInfo`, a URL in the query included,
+    *     and so is the userinfo of a URL that starts with `//`
     *   - parsed but no userinfo → original returned unchanged (incl. opaque URIs like `mailto:`)
     *   - unparseable → regex strip, then a conservative fully-redacted placeholder if even that fails to match
     *   - `null` input → empty string (callers log the result; never a NPE)
     */
   def redactUserInfo(raw: String): String =
     Option(raw).fold("") { value =>
-      Try(new URI(value)).fold(_ => fallbackRedact(value), _ => redactUrlUserInfo(value))
+      Try(new URI(value)).fold(
+        _ => fallbackRedact(value),
+        _ => redactUrlUserInfo(value).replaceFirst("^//[^/?#]*@", s"//$Replacement@"),
+      )
     }
 
   private def fallbackRedact(value: String): String =
