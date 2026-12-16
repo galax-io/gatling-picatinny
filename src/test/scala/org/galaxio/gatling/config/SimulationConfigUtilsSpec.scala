@@ -270,6 +270,29 @@ class ConfigValueMaskingSpec extends AnyWordSpec with Matchers {
         "https://host?next=https://******@localhost/x"
     }
 
+    "mask a password that holds a double quote, and stop at the quote that closes a value (BCKLG-497)" in {
+      ConfigValueMasking.redactUrlUserInfo("""https://u:<pa"ss>@h/p""") shouldBe "https://******@h/p"
+      ConfigValueMasking.redactUrlUserInfo(""""u1":"https://h1","mail":"x@y"""") shouldBe
+        """"u1":"https://h1","mail":"x@y""""
+      ConfigValueMasking.redactUrlUserInfo("""{"url":"https://h1"};{"url":"https://a:b@h2"}""") shouldBe
+        """{"url":"https://h1"};{"url":"https://******@h2"}"""
+    }
+
+    "mask a long userinfo on a small stack (BCKLG-497)" in {
+      var masked: String = ""
+      val input          = "https://" + ("a\"" * 200000) + "@h"
+      val thread         = new Thread(null, () => masked = ConfigValueMasking.redactUrlUserInfo(input), "mask", 512L * 1024)
+      thread.start()
+      thread.join()
+      masked shouldBe "https://******@h"
+    }
+
+    "mask the userinfo of a banner URL that starts with // (BCKLG-497)" in {
+      ConfigValueMasking.redactUserInfo("//user:pw@host:8080/p") shouldBe "//******@host:8080/p"
+      ConfigValueMasking.redactUserInfo("//user:pa@ss@host") shouldBe "//******@host"
+      ConfigValueMasking.redactUserInfo("//host/p@q") shouldBe "//host/p@q"
+    }
+
     "mask the logged param value at the config sink and leave others visible (FR-001)" in {
       val utils   = SimulationConfigUtils(
         ConfigFactory.parseString("""db { password = "s3cr3t", url = "http://localhost" }"""),
