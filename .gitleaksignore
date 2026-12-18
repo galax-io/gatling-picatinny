@@ -1,0 +1,24 @@
+# Findings of gitleaks that are no secret: tokens and keys made up for the tests of the JWT generator (src/test). A fingerprint is
+# commit:file:rule:line. Add one only after reading the line (BCKLG-1303).
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:119
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:156
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:169
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:180
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:193
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:207
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:222
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:58
+0238824754e0c3c0a12a264634a3740305d9d6b1:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:62
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:119
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:156
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:169
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:180
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:193
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:207
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:222
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:58
+0eab7df34e16fc7e868524ae86cc5135b39a3aa3:src/test/scala/org/galaxio/gatling/utils/jwt/JwtTokenStabilitySpec.scala:jwt:62
+514b5140ef1acec8efce2c0f96f0998e666432a1:src/test/resources/keys/ec_private_pkcs8.pem:private-key:1
+514b5140ef1acec8efce2c0f96f0998e666432a1:src/test/resources/keys/rsa_private_pkcs8.pem:private-key:1
+d7066fa98da1a485f330c0af61f50f73c5e1f041:src/test/resources/keys/ec_private_pkcs8.pem:private-key:1
+d7066fa98da1a485f330c0af61f50f73c5e1f041:src/test/resources/keys/rsa_private_pkcs8.pem:private-key:1
