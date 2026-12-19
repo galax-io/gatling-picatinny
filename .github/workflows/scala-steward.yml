@@ -5,9 +5,7 @@ on:
   schedule:
     - cron: '45 1 * * 1'
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: scala-steward-${{ github.ref }}
@@ -25,8 +23,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Token of the release app
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Launch Scala Steward
         uses: scala-steward-org/scala-steward-action@3e5cae868160200afda12b57c150e56cede989ab # v2.97.0
         with:
+          github-token: ${{ steps.app.outputs.token }}
           timeout: 30min
 
