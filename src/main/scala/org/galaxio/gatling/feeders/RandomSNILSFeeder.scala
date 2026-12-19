@@ -3,7 +3,7 @@ package org.galaxio.gatling.feeders
 import io.gatling.core.feeder.Feeder
 import org.galaxio.gatling.feeders.faker.GovIdGenerators
 
-@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.ru.snils with GeneratedFeeder instead", "faker-api")
+@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.ru.snils with GeneratedFeeder instead", "1.31.0")
 object RandomSNILSFeeder {
 
   /** Creates a feeder that generates a random SNILS (Insurance Number of Individual Ledger Account)

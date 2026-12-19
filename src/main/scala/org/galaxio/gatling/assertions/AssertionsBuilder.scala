@@ -79,11 +79,10 @@ object AssertionsBuilder extends LazyLogging {
     * seam with `GatlingConfiguration.loadForTest()`.
     *
     * @deprecated
-    *   NFR-YAML assertion loading is deprecated and will be replaced by new assertions functionality in a future release. It
-    *   still works for now; watch the changelog.
+    *   Use `org.galaxio.gatling.assertions.opennfr.OpenNfrAssertions.fromYaml` instead.
     */
   @deprecated(
-    "NFR-YAML assertion loading is deprecated and will be replaced by new assertions functionality in a future release. It still works for now; watch the changelog.",
+    "Use org.galaxio.gatling.assertions.opennfr.OpenNfrAssertions.fromYaml instead.",
     "1.18.0",
   )
   def assertionFromYaml(path: String): Iterable[Assertion] =

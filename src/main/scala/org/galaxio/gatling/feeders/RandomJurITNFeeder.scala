@@ -3,7 +3,7 @@ package org.galaxio.gatling.feeders
 import io.gatling.core.feeder.Feeder
 import org.galaxio.gatling.feeders.faker.GovIdGenerators
 
-@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.ru.inn.company with GeneratedFeeder instead", "faker-api")
+@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.ru.inn.company with GeneratedFeeder instead", "1.31.0")
 object RandomJurITNFeeder {
 
   /** Creates a feeder that generates a random ITN of the juridical person (Individual Taxpayer Number)

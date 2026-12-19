@@ -57,19 +57,19 @@ class RandomDataGeneratorsDeprecationSpec extends AnyWordSpec with Matchers {
 
   "the deprecated RandomDataGenerators helpers" should {
 
-    "FR-001: pin randomString to Faker.string.fromAlphabet, since faker-api" in {
+    "FR-001: pin randomString to Faker.string.fromAlphabet, since 1.31.0" in {
       pinnedTo("randomString", 1, RandomStringMessage)
     }
 
-    "FR-002: pin randomUUID to Faker.uuid.string, since faker-api" in {
+    "FR-002: pin randomUUID to Faker.uuid.string, since 1.31.0" in {
       pinnedTo("randomUUID", 1, RandomUuidMessage)
     }
 
-    "FR-003: pin each of the three randomValue overloads to Faker.number.int / long / float / double, since faker-api" in {
+    "FR-003: pin each of the three randomValue overloads to Faker.number.int / long / float / double, since 1.31.0" in {
       pinnedTo("randomValue", 3, RandomValueMessage)
     }
 
-    "FR-004: pin both randomDate overloads to Faker.date.offset with Faker.date.formatDateTime, since faker-api" in {
+    "FR-004: pin both randomDate overloads to Faker.date.offset with Faker.date.formatDateTime, since 1.31.0" in {
       pinnedTo("randomDate", 2, RandomDateMessage)
     }
   }
@@ -549,7 +549,7 @@ object RandomDataGeneratorsDeprecationSpec {
 
   final case class Deprecation(message: String, since: String)
 
-  val Since: String = "faker-api"
+  val Since: String = "1.31.0"
 
   val RandomStringMessage: String = "Use Faker.string.fromAlphabet (with GeneratedFeeder) instead"
   val RandomUuidMessage: String   = "Use Faker.uuid.string (with GeneratedFeeder) instead"

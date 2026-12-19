@@ -65,6 +65,7 @@ public final class RedisClientPoolJava {
 
     // Legacy DEL/SREM/SADD methods (backward compatible)
 
+    @SuppressWarnings("deprecation")
     public RedisActionBuilder<RedisDelActionBuilder> DEL(String key, String... keys) {
         return new RedisActionBuilder<>(
                 ops().DEL(toAnyExpression(key), toListExpression(keys))
@@ -79,6 +80,7 @@ public final class RedisClientPoolJava {
         return DEL(key, Collections.emptyList());
     }
 
+    @SuppressWarnings("deprecation")
     public RedisActionBuilder<RedisSremActionBuilder> SREM(String key, String value, String... values) {
         return new RedisActionBuilder<>(
                 ops().SREM(toAnyExpression(key), toAnyExpression(value), toListExpression(values))
@@ -93,6 +95,7 @@ public final class RedisClientPoolJava {
         return SREM(key, value, Collections.emptyList());
     }
 
+    @SuppressWarnings("deprecation")
     public RedisActionBuilder<RedisSaddActionBuilder> SADD(String key, String value, String... values) {
         return new RedisActionBuilder<>(
                 ops().SADD(toAnyExpression(key), toAnyExpression(value), toListExpression(values))

@@ -41,6 +41,7 @@ class JavaUtilsTest {
         assertThat(phone).matches("^\\+?\\d{6,15}$");
     }
 
+    @SuppressWarnings("deprecation")
     @Test
     void shouldGenerateBoundedRandomDataThroughJavaFacade() {
         assertThat(RandomDataGenerators.randomString("abc", 12)).hasSize(12).matches("[abc]+");
@@ -60,6 +61,7 @@ class JavaUtilsTest {
         assertThatThrownBy(() -> RandomDataGenerators.alphanumericString(0)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @SuppressWarnings("deprecation")
     @Test
     void shouldGenerateDomainIdentifiersThroughJavaFacade() {
         assertThat(RandomDataGenerators.randomUUID()).matches("[a-f0-9]{8}(-[a-f0-9]{4}){4}[a-f0-9]{8}");
@@ -73,6 +75,7 @@ class JavaUtilsTest {
         assertThat(RandomDataGenerators.randomRusPassport()).hasSize(10).containsOnlyDigits();
     }
 
+    @SuppressWarnings("deprecation")
     @Test
     void shouldGenerateDatesThroughJavaFacade() {
         LocalDateTime now = LocalDateTime.of(2026, 5, 7, 12, 0);

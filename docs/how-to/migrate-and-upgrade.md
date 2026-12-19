@@ -6,6 +6,7 @@ Use this guide when upgrading from an older Picatinny version (`1.16.0`+) or rep
 
 | Version | Focus | Kind | Action required |
 |---|---|---|---|
+| **v1.31.0** | 2.0.0 prep & deprecations | Deprecation | Non-numeric `since` values normalized to `"1.31.0"`; Scala `ProfileBuilder`, legacy Scala Redis `DEL`/`SREM`/`SADD` builders and ops, Java `Feeders.Random*Feeder` (except `RandomDateRangeFeeder`), and Java `RandomDataGenerators` legacy helpers marked deprecated (`FakerApi` adds `fromAlphabet`, `lengthBetween`, `floatBetween`). Under `-Werror`, see [Handle Deprecation Warnings Under `-Werror`](#handle-deprecation-warnings-under--werror). |
 | **v1.23.0** | Secret masking & logging | Behavioral | Add your own `logback.xml` (Picatinny no longer ships one); capture banner/diagnostics via SLF4J category `org.galaxio.gatling.diagnostics`; declare custom sensitive keys in `picatinny.redaction.additionalSensitiveKeys`. |
 | **v1.22.0** | Config & cookie fixes | Behavioral | Remove manual `Cookie` headers after `restoreCookies` (cookies now auto-send via the jar); remove any workarounds for truncated decimal `intensity` or exclusive `randomValue` upper bounds. |
 | **v1.21.0** | Feeders, Generators & JWT | Correctness | Re-baseline tests that asserted on old malformed feeder/generator/JWT outputs. |
@@ -134,3 +135,35 @@ See the [Deprecations Reference](../reference/deprecations.md) for the complete 
 4. Split out any unassertable keys (such as custom/APDEX metrics that NFR-YAML skipped with a warning), because OpenNFR refuses documents containing unrenderable predicates.
 
 See [Enforce Non-Functional Requirements with OpenNFR](enforce-nfr-assertions-with-opennfr.md) and the [Transactions and Assertions Reference](../reference/transactions-and-assertions.md) for the full rule set.
+
+## Handle Deprecation Warnings Under `-Werror`
+
+If your Scala 2.13 build compiles with `-Werror` and you cannot migrate every call site immediately, downgrade only Picatinny deprecation warnings to non-fatal warnings while keeping all other errors strict:
+
+```scala
+scalacOptions += "-Wconf:cat=deprecation&origin=org\\.galaxio\\..*:w"
+```
+
+When passing the flag directly on the command line (without sbt string escaping), use:
+
+```text
+-Wconf:cat=deprecation&origin=org\.galaxio\..*:w
+```
+
+## Migrate from Legacy `ProfileBuilder` to `ProfileBuilderNew`
+
+`ProfileBuilder` and the `profile.http.{buildHttpProfileFromYaml, buildHttpProfileFromConf}` helpers are deprecated since `1.31.0`. Move YAML traffic profiles to `ProfileBuilderNew.buildFromYaml(path)`:
+
+- Scala: `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml(path).selectProfile(name).toRandomScenario`
+- Java / Kotlin: `org.galaxio.gatling.javaapi.profile.ProfileBuilderNew.buildFromYaml(path).selectProfile(name).toRandomScenario()`
+
+See [Templates and Profiles Reference](../reference/templates-and-profiles.md#profile-builders) for the v2 YAML schema.
+
+## Prepare for Picatinny 2.0.0
+
+Some changes do not have a replacement in `1.x` and are intentionally **not** marked `@deprecated` / `@Deprecated` yet:
+
+- **`SimulationWithTransactions`** (Scala and Java) — `2.0.0` moves transactions to standard `Simulation` groups.
+- **Java `RedisClientPoolJava.{DEL, SREM, SADD}`** — `2.0.0` replaces the blocking Redis client with an async Lettuce-based module.
+- **Java `Feeders.RandomDateRangeFeeder`** — `2.0.0` adds full Java `FakerApi` date-range feeder support.
+- **Optional module split** — Redis, JWT, national-ID Faker generators, and JDBC storage are planned to move into dedicated optional artifacts in `2.0.0`.

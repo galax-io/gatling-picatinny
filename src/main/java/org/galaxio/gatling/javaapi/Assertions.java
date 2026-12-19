@@ -132,8 +132,7 @@ public final class Assertions {
     // here in sync with AssertionsBuilder.scala.
 
     /**
-     * @deprecated NFR-YAML assertion loading is deprecated and will be replaced by new assertions functionality in a future
-     *     release. It still works for now; watch the changelog.
+     * @deprecated Use {@link org.galaxio.gatling.javaapi.OpenNfrAssertions#fromYaml} instead.
      */
     @Deprecated(since = "1.18.0")
     public static List<Assertion> assertionFromYaml(String path) {

@@ -65,7 +65,8 @@ unit-tested, real external systems use Testcontainers).
 - **Forbidden**: embedded fakes / recording proxies (e.g. `RecordingJdbcDriver`) as the
   integration target — that is mock-vs-mock.
 - **Reference**: `integration/src/test/scala/.../redis/RedisIntegrationSpec.scala` (redis:7-alpine),
-  `integration/src/test/scala/.../feeders/VaultIntegrationSpec.scala` (vault:1.17).
+  `integration/src/test/scala/.../feeders/VaultIntegrationSpec.scala` (vault:1.17),
+  `integration/src/test/scala/.../storage/JdbcStorageIntegrationSpec.scala` (`postgres:17-alpine`).
 
 ### 4. Full Gatling e2e (in `examples/`, via `sbt 'Gatling/testOnly *'` + WireMock)
 - **For**: proving picatinny's DSL works inside a **real Gatling runtime** driving **real HTTP**

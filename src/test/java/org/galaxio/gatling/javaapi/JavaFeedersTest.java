@@ -37,39 +37,60 @@ public class JavaFeedersTest extends Simulation {
     // custom feeder from provided function
     Iterator<Map<String, Object>> customFeeder = CustomFeeder("myParam", this::myFunction);
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomDateFeeder = RandomDateFeeder("randomDateFeeder",1, 5, "hh:mm:dd", LocalDateTime.of(2020, 1, 9, 9, 0), ChronoUnit.MINUTES, ZoneId.of("Australia/Sydney"));
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomDateFeeder1 = RandomDateFeeder("randomDateFeeder",1, 5);
 
 
     Iterator<Map<String, Object>> randomDateRangeFeeder = RandomDateRangeFeeder("startOfVacation", "endOfVacation", 14L, "yyyy-MM-dd", LocalDateTime.now(), ChronoUnit.DAYS, ZoneId.of("Australia/Sydney"));
     Iterator<Map<String, Object>> randomDateRangeFeeder1 = RandomDateRangeFeeder("startOfVacation", "endOfVacation", 14L);
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomDigitFeeder = RandomDigitFeeder("randomDigitFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomJurITNFeeder = RandomJurITNFeeder("randomJurITNFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomKPPFeeder = RandomKPPFeeder("randomKPPFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomNatITNFeeder = RandomNatITNFeeder("randomNatITNFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomOGRNFeeder = RandomOGRNFeeder("RandomOGRNFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPANFeeder = RandomPANFeeder("RandomPANFeeder", "411", "445");
 
     PhoneFormat ruMobileFormat = PhoneFormatBuilder.apply("+7", 10, Arrays.asList("945", "946"), "+X XXX XXX-XX-XX", Arrays.asList("qwe", "weew"));
     PhoneFormat ruCityPhoneFormat = PhoneFormatBuilder.apply("+7", 10, Arrays.asList("945", "946"), "+X XXX XXX-XX-XX");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPhoneFeeder = RandomPhoneFeeder("randomPhoneFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPhoneFeeder1 = RandomPhoneFeeder("randomPhoneFeeder", ruMobileFormat, ruCityPhoneFormat);
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPhoneFeeder2 = RandomPhoneFeeder("randomPhoneFeeder", TypePhone.E164PhoneNumber(), ruMobileFormat, ruCityPhoneFormat);
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPhoneFeeder3 = RandomPhoneFeeder("randomPhoneFeeder", "phoneTemplates/ru.json", TypePhone.PhoneNumber());
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPhoneFeeder4 = RandomPhoneFeeder("randomPhoneFeeder", "phoneTemplates/ru.json");
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomPSRNSPFeeder = RandomPSRNSPFeeder("randomPSRNSPFeeder");
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomRangeStringFeeder = RandomRangeStringFeeder("randomRangeStringFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomRangeStringFeeder1 = RandomRangeStringFeeder("randomRangeStringFeeder", 1, 5, "abc");
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomRusPassportFeeder = RandomRusPassportFeeder("randomRusPassportFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomSNILSFeeder = RandomSNILSFeeder("randomSNILSFeeder");
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomStringFeeder = RandomStringFeeder("randomStringFeeder");
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomStringFeeder1 = RandomStringFeeder("randomStringFeeder", 1);
 
+    @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> randomUUIDFeeder = RandomUUIDFeeder("randomUUIDFeeder");
     @SuppressWarnings("deprecation")
     Iterator<Map<String, Object>> regexFeeder = RegexFeeder("regexFeeder", "[a-z]");
@@ -136,6 +157,7 @@ public class JavaFeedersTest extends Simulation {
     Iterator<Map<String, Object>> numbers = GeneratedFeeder(
             field("randomInt", intBetween(1, 1000)),
             field("randomLong", longBetween(1L, 1000000L)),
+            field("randomFloat", floatBetween(0.0f, 100.0f)),
             field("randomDouble", doubleBetween(0.0, 100.0)),
             field("randomBoolean", booleanValue())
     );
@@ -143,6 +165,8 @@ public class JavaFeedersTest extends Simulation {
     Iterator<Map<String, Object>> strings = GeneratedFeeder(
             field("alphabeticStr", alphabetic(10)),
             field("alphanumericStr", alphanumeric(12)),
+            field("fromAlphabetStr", fromAlphabet("abc", 8)),
+            field("lengthBetweenStr", lengthBetween(3, 7, "xyz")),
             field("matchingStr", matching("[A-Z]{2}[0-9]{4}")),
             field("numericStr", numeric(8)),
             field("hexStr", hex(16)),
