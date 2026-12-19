@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: ['**']
   push:
-    branches: ['main', 'release/**']
+    branches: ['main']
   workflow_dispatch:
 
 permissions:
@@ -30,8 +30,87 @@ env:
   GALAXIO_CLI_VERSION: v0.21.0
 
 jobs:
+  changes:
+    name: Detect Changed Scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runtime: ${{ steps.filter.outputs.runtime }}
+      workflow_scripts: ${{ steps.filter.outputs.workflow_scripts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changed paths
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          runtime="false"
+          workflow_scripts="false"
+
+          has_changes() {
+            local rc=0
+            git diff --quiet --no-renames "$BASE" "$HEAD" -- "$@" || rc=$?
+            case "$rc" in
+              0) return 1 ;;
+              1) return 0 ;;
+              *)
+                echo "::warning::git diff exited $rc for ($*); failing open" >&2
+                return 0
+                ;;
+            esac
+          }
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || ( "$EVENT_NAME" == "pull_request" && "$BASE_REF" == release/* ) ]]; then
+            runtime="true"
+            workflow_scripts="true"
+          else
+            fail_open="false"
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              if git rev-parse --verify --quiet HEAD^1 >/dev/null && git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+                BASE="HEAD^1"
+                HEAD="HEAD"
+              else
+                fail_open="true"
+              fi
+            else
+              BASE="$PUSH_BEFORE"
+              HEAD="$PUSH_AFTER"
+              if [[ -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]] \
+                || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null \
+                || ! git cat-file -e "${HEAD}^{commit}" 2>/dev/null; then
+                fail_open="true"
+              fi
+            fi
+
+            if [[ "$fail_open" == "true" ]]; then
+              runtime="true"
+              workflow_scripts="true"
+            else
+              if has_changes src/ integration/ examples/ project/ scripts/ ':(top,glob)*.sbt' .scalafmt.conf .scalafix.conf .sbtopts .github/workflows/ci.yml .github/actions/sbt-setup/; then
+                runtime="true"
+              fi
+              if has_changes scripts/ .github/workflows/sbt-upgrade-parity.yml .github/workflows/ci.yml; then
+                workflow_scripts="true"
+              fi
+            fi
+          fi
+
+          echo "runtime=${runtime}" >> "$GITHUB_OUTPUT"
+          echo "workflow_scripts=${workflow_scripts}" >> "$GITHUB_OUTPUT"
+          echo "Scope: runtime=${runtime} workflow_scripts=${workflow_scripts}"
+
   format:
     name: Check Formatting
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -41,6 +120,8 @@ jobs:
 
   lint:
     name: Lint (scalafix)
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -52,6 +133,8 @@ jobs:
 
   workflow-scripts:
     name: Workflow scripts
+    needs: [changes]
+    if: needs.changes.outputs.workflow_scripts == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -62,6 +145,8 @@ jobs:
 
   binary-compat:
     name: Binary compatibility (advisory)
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -89,6 +174,8 @@ jobs:
 
   test:
     name: Test (Java ${{ matrix.java-version }})
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -125,6 +212,8 @@ jobs:
 
   publish-local:
     name: Publish Local
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -156,6 +245,8 @@ jobs:
   # pin explicitly, against an artifact the same sbt 2 build just published.
   example-overlay:
     name: Example overlay (Scala sbt)
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -196,7 +287,8 @@ jobs:
 
   template-tests:
     name: Template / ${{ matrix.template }} (Java ${{ matrix.java-version }})
-    needs: [publish-local]
+    needs: [changes, publish-local]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -344,6 +436,8 @@ jobs:
 
   coverage:
     name: Coverage
+    needs: [changes]
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
