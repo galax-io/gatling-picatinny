@@ -9,6 +9,8 @@ import org.galaxio.gatling.transactions.fixtures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
+import scala.annotation.nowarn
+
 class RedisActionBuilderSpec extends AnyWordSpec with Matchers {
 
   private val redisPool = new RedisClientPool("localhost", 6379)
@@ -23,19 +25,19 @@ class RedisActionBuilderSpec extends AnyWordSpec with Matchers {
       exec(redisPool.DEL(redisKey, redisKeys: _*)).actionBuilders should contain(
         RedisDelActionBuilder(redisPool, redisKey, redisKeys),
       )
-    }
+    }: @nowarn("cat=deprecation")
 
     "add SREM builders to Gatling chains" in {
       exec(redisPool.SREM(redisKey, redisValue, redisValues: _*)).actionBuilders should contain(
         RedisSremActionBuilder(redisPool, redisKey, redisValue, redisValues),
       )
-    }
+    }: @nowarn("cat=deprecation")
 
     "add SADD builders to Gatling chains" in {
       exec(redisPool.SADD(redisKey, redisValue, redisValues: _*)).actionBuilders should contain(
         RedisSaddActionBuilder(redisPool, redisKey, redisValue, redisValues),
       )
-    }
+    }: @nowarn("cat=deprecation")
   }
 
   "String operations" should {

@@ -21,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 
+@SuppressWarnings("deprecation")
 public class JavaFeedersTest extends Simulation {
 
     // --- Legacy feeders ---

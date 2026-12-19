@@ -65,44 +65,80 @@ public final class RedisClientPoolJava {
 
     // Legacy DEL/SREM/SADD methods (backward compatible)
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Keys.Del} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisDelActionBuilder> DEL(String key, String... keys) {
         return new RedisActionBuilder<>(
                 ops().DEL(toAnyExpression(key), toListExpression(keys))
         );
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Keys.Del} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisDelActionBuilder> DEL(String key, List<String> keys) {
         return DEL(key, keys.toArray(new String[0]));
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Keys.Del} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisDelActionBuilder> DEL(String key) {
         return DEL(key, Collections.emptyList());
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Sets.SRem} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisSremActionBuilder> SREM(String key, String value, String... values) {
         return new RedisActionBuilder<>(
                 ops().SREM(toAnyExpression(key), toAnyExpression(value), toListExpression(values))
         );
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Sets.SRem} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisSremActionBuilder> SREM(String key, String value, List<String> values) {
         return SREM(key, value, values.toArray(new String[0]));
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Sets.SRem} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisSremActionBuilder> SREM(String key, String value) {
         return SREM(key, value, Collections.emptyList());
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Sets.SAdd} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisSaddActionBuilder> SADD(String key, String value, String... values) {
         return new RedisActionBuilder<>(
                 ops().SADD(toAnyExpression(key), toAnyExpression(value), toListExpression(values))
         );
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Sets.SAdd} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisSaddActionBuilder> SADD(String key, String value, List<String> values) {
         return SADD(key, value, values.toArray(new String[0]));
     }
 
+    /**
+     * @deprecated Use {@link RedisGenericActionBuilder} with {@code RedisCommand.Sets.SAdd} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public RedisActionBuilder<RedisSaddActionBuilder> SADD(String key, String value) {
         return SADD(key, value, Collections.emptyList());
     }

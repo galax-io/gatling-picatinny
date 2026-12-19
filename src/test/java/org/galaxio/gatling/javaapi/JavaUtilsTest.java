@@ -19,6 +19,7 @@ import org.galaxio.gatling.javaapi.utils.phone.TypePhone;
 import org.galaxio.gatling.utils.phone.PhoneFormat;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("deprecation")
 class JavaUtilsTest {
     private static final PhoneFormat RU_MOBILE_FORMAT =
             PhoneFormatBuilder.apply("+7", 10, List.of("945", "946"), "+X XXX XXX-XX-XX", List.of("123", "321"));

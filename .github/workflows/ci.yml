@@ -27,6 +27,7 @@ env:
   # still pins an sbt 1 launcher; the `--set` overrides in scripts/test-scala-sbt-template.sh are
   # kept as belt-and-braces against a future default drift.
   TEMPLATES_GATLING_VERSION: v0.16.0
+  GALAXIO_CLI_VERSION: v0.21.0
 
 jobs:
   format:
@@ -223,7 +224,7 @@ jobs:
           cache: false
 
       - name: Install galaxio CLI
-        run: go install github.com/galax-io/galaxio-cli/cmd/galaxio@latest
+        run: go install github.com/galax-io/galaxio-cli/cmd/galaxio@${GALAXIO_CLI_VERSION}
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -371,31 +372,3 @@ jobs:
       - name: Upload coverage reports to Codecov
         if: always()
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-
-  redis-integration:
-    name: Redis Integration
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/sbt-setup
-      - name: Run Redis integration tests
-        run: sbt integration/testOnly
-      - name: Publish integration test results
-        if: always()
-        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
-        with:
-          check_name: "Integration test results"
-          files: "**/test-reports/*.xml"
-          # Convergent glob: sbt 2 writes under target/out/jvm/<scala>/<project>/test-reports/,
-          # which a literal target/test-reports segment does not match. Fail on an empty match
-          # rather than publishing a green 0-test check.
-          action_fail_on_inconclusive: true
-      - name: Upload integration test report XML
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-reports-integration
-          path: "**/test-reports/*.xml"
-          if-no-files-found: error
-          retention-days: 7

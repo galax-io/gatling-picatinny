@@ -44,10 +44,14 @@ object FakerApi {
   def cyrillic(length: Int): Generator[String]     = Faker.string.cyrillic(length)
   def matching(pattern: String): Generator[String] = Faker.string.matching(pattern)
 
+  def fromAlphabet(alphabet: String, length: Int): Generator[String]         = Faker.string.fromAlphabet(alphabet, length)
+  def lengthBetween(min: Int, max: Int, alphabet: String): Generator[String] = Faker.string.lengthBetween(min, max, alphabet)
+
   // --- Number ---
 
   def intBetween(min: Int, max: Int): Generator[Int]             = Faker.number.int(min, max)
   def longBetween(min: Long, max: Long): Generator[Long]         = Faker.number.long(min, max)
+  def floatBetween(min: Float, max: Float): Generator[Float]     = Faker.number.float(min, max)
   def doubleBetween(min: Double, max: Double): Generator[Double] = Faker.number.double(min, max)
   def booleanValue: Generator[Boolean]                           = Faker.number.boolean
 

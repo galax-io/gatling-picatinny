@@ -6,6 +6,7 @@ Use this guide when upgrading from an older Picatinny version (`1.16.0`+) or rep
 
 | Version | Focus | Kind | Action required |
 |---|---|---|---|
+| **v1.31.0+** | Preparation for `2.0.0` | Deprecations | Numeric `since = "1.31.0"` on deprecated Redis actions/builders, `ProfileBuilder`, `Random*Feeder`, `RegexFeeder`, and `RandomDataGenerators` helpers (Java `FakerApi` adds `fromAlphabet`, `lengthBetween`, `floatBetween`). If your build uses `-deprecation -Werror`, see the compiler-flag recipe below. |
 | **v1.23.0** | Secret masking & logging | Behavioral | Add your own `logback.xml` (Picatinny no longer ships one); capture banner/diagnostics via SLF4J category `org.galaxio.gatling.diagnostics`; declare custom sensitive keys in `picatinny.redaction.additionalSensitiveKeys`. |
 | **v1.22.0** | Config & cookie fixes | Behavioral | Remove manual `Cookie` headers after `restoreCookies` (cookies now auto-send via the jar); remove any workarounds for truncated decimal `intensity` or exclusive `randomValue` upper bounds. |
 | **v1.21.0** | Feeders, Generators & JWT | Correctness | Re-baseline tests that asserted on old malformed feeder/generator/JWT outputs. |
@@ -134,3 +135,23 @@ See the [Deprecations Reference](../reference/deprecations.md) for the complete 
 4. Split out any unassertable keys (such as custom/APDEX metrics that NFR-YAML skipped with a warning), because OpenNFR refuses documents containing unrenderable predicates.
 
 See [Enforce Non-Functional Requirements with OpenNFR](enforce-nfr-assertions-with-opennfr.md) and the [Transactions and Assertions Reference](../reference/transactions-and-assertions.md) for the full rule set.
+
+## Prepare for `2.0.0`
+
+### Keep `-Werror` Builds Green During Migration
+
+If your Scala project compiles with `-deprecation -Werror`, downgrade only Picatinny deprecation notices to warnings while migrating call sites:
+
+```scala
+scalacOptions += raw"-Wconf:cat=deprecation&origin=org\.galaxio\..*:w"
+```
+
+### APIs Changing in `2.0.0` Without a `1.x` Replacement
+
+These APIs are **not** marked `@deprecated` in `1.x` so existing `-Werror` builds remain green until replacements ship in `2.0.0`:
+
+- **`SimulationWithTransactions` (Scala & Java):** planned redesign around Gatling native group-based transactions; `startTransaction`/`endTransaction` flat scripts will remain documented with their compatibility boundaries.
+- **Module splits:** Redis actions, JWT signing helpers, JDBC session storage, and external national-ID Faker generators are planned to move into dedicated optional artifacts in `2.0.0` so the core library has a smaller classpath.
+- **Java `Feeders.RandomDateRangeFeeder`:** use Scala `Faker.date.range` with `GeneratedFeeder.records` today; a Java facade helper is planned for `2.0.0`.
+
+See the [Deprecations Reference](../reference/deprecations.md) for the full table of symbols already deprecated with replacements in `1.x`.

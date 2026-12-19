@@ -244,6 +244,18 @@ class JavaApiExampleSmokeTest {
         }
 
         @Test
+        void stringAndFloatWrappersProduceBoundedValues() {
+            var record = next(GeneratedFeeder(
+                    field("alpha", fromAlphabet("abc", 6)),
+                    field("ranged", lengthBetween(3, 5, "01")),
+                    field("flt", floatBetween(1.5f, 3.5f))
+            ));
+            assertThat(record.get("alpha").toString()).hasSize(6).matches("[abc]{6}");
+            assertThat(record.get("ranged").toString()).matches("[01]{3,5}");
+            assertThat((Float) record.get("flt")).isBetween(1.5f, 3.5f);
+        }
+
+        @Test
         void financeFieldsHaveStructuralValidity() {
             var record = next(GeneratedFeeder(
                     field("pan", pan()),

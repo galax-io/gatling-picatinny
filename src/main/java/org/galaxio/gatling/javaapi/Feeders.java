@@ -36,6 +36,10 @@ public final class Feeders {
         );
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#dateOffset} with {@link FakerApi#formatDateTime} and {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomDateFeeder(
             String paramName,
             Integer positiveDaysDelta,
@@ -58,6 +62,10 @@ public final class Feeders {
         );
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#dateOffset} with {@link FakerApi#formatDateTime} and {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomDateFeeder(
             String paramName,
             Integer positiveDaysDelta,
@@ -94,84 +102,163 @@ public final class Feeders {
         return RandomDateRangeFeeder(paramNameFrom, paramNameTo, offsetDate, "yyyy-MM-dd", LocalDateTime.now(), ChronoUnit.DAYS, ZoneId.systemDefault());
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#intBetween} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomDigitFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomDigitFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#innCompany} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomJurITNFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomJurITNFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#kpp} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomKPPFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomKPPFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#innPerson} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomNatITNFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomNatITNFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#ogrn} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomOGRNFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomOGRNFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#pan} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPANFeeder(String paramName, String... bins) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPANFeeder.apply(paramName, asScala(Arrays.asList(bins)).toSeq()));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#phoneMobile} or {@link FakerApi#phoneTollFree} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPhoneFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPhoneFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#phoneMobile} or {@link FakerApi#phoneTollFree} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPhoneFeeder(String paramName, PhoneFormat... formats) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPhoneFeeder.apply(paramName, asScala(Arrays.asList(formats)).toSeq()));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#phoneMobile} or {@link FakerApi#phoneTollFree} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPhoneFeeder(String paramName, TypePhone.TypePhone typePhone, PhoneFormat... formats) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPhoneFeeder.apply(paramName, typePhone, asScala(Arrays.asList(formats)).toSeq()));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#phoneMobile} or {@link FakerApi#phoneTollFree} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPhoneFeeder(String paramName, String formatsPath, TypePhone.TypePhone typePhone) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPhoneFeeder.apply(paramName, formatsPath, typePhone));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#phoneMobile} or {@link FakerApi#phoneTollFree} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPhoneFeeder(String paramName, String formatsPath) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPhoneFeeder.apply(paramName, formatsPath));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#ogrnip} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomPSRNSPFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomPSRNSPFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#lengthBetween} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomRangeStringFeeder(String paramName, Integer from, Integer to, String alphabet) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomRangeStringFeeder.apply(paramName, from, to, alphabet));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#lengthBetween} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomRangeStringFeeder(String paramName) {
         String alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#%\"&*()_-+={}<>?|:[].~";
         return RandomRangeStringFeeder(paramName, 10, 15, alphabet);
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#passportRu} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomRusPassportFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomRusPassportFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#snils} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomSNILSFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomSNILSFeeder.apply(paramName));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#alphanumeric} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomStringFeeder(String paramName, Integer paramLength) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomStringFeeder.apply(paramName, paramLength));
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#alphanumeric} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomStringFeeder(String paramName) {
         return RandomStringFeeder(paramName, 10);
     }
 
+    /**
+     * @deprecated Use {@link FakerApi#uuidString} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RandomUUIDFeeder(String paramName) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RandomUUIDFeeder.apply(paramName));
     }
 
-    @Deprecated(since = "faker-api")
+    /**
+     * @deprecated Use {@link FakerApi#matching} with {@link #GeneratedFeeder} instead.
+     */
+    @Deprecated(since = "1.31.0")
     public static Iterator<Map<String, Object>> RegexFeeder(String paramName, String regex) {
         return toJavaFeeder(org.galaxio.gatling.feeders.RegexFeeder.apply(paramName, regex));
     }
