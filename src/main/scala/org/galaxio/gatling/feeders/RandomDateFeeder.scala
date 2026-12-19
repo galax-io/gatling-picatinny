@@ -6,7 +6,7 @@ import org.galaxio.gatling.utils.RandomDataGenerators
 import java.time.temporal.{ChronoUnit, TemporalUnit}
 import java.time.{LocalDateTime, ZoneId}
 
-@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.date with GeneratedFeeder instead", "faker-api")
+@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.date with GeneratedFeeder instead", "1.31.0")
 object RandomDateFeeder {
 
   def apply(

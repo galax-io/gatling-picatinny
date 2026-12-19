@@ -8,9 +8,11 @@ package object http {
 
   implicit val httpMethodConvert: ConfigReader[HttpMethodConfig] = deriveEnumerationReader[HttpMethodConfig]
 
+  @deprecated("Use ProfileBuilderNew instead", "1.31.0")
   lazy val buildHttpProfileFromYaml: String => HttpProfileConfig =
     (path: String) => new ProfileBuilder[HttpProfileConfig]().buildFromYaml(path)
 
+  @deprecated("Use ProfileBuilderNew instead", "1.31.0")
   lazy val buildHttpProfileFromConf: String => HttpProfileConfig =
     (path: String) => new ProfileBuilder[HttpProfileConfig].buildFromConf(path)
 

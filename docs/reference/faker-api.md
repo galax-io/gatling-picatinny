@@ -174,8 +174,8 @@ In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` al
 |---|---|
 | Field & utility | `field(name, generator)`, `oneOfList(List<A>)` |
 | UUID | `uuidString()`, `uuidValue()` |
-| String | `alphabetic(len)`, `alphanumeric(len)`, `numeric(len)`, `hex(len)`, `cyrillic(len)`, `matching(pattern)` |
-| Number | `intBetween(min, max)`, `longBetween(min, max)`, `doubleBetween(min, max)`, `booleanValue()` |
+| String | `alphabetic(len)`, `alphanumeric(len)`, `numeric(len)`, `hex(len)`, `cyrillic(len)`, `fromAlphabet(alphabet, len)`, `lengthBetween(min, max, alphabet)`, `matching(pattern)` |
+| Number | `intBetween(min, max)`, `longBetween(min, max)`, `floatBetween(min, max)`, `doubleBetween(min, max)`, `booleanValue()` |
 | Person & Internet | `firstName()`, `lastName()`, `fullName()`, `jobTitle()`, `email()`, `email(domain)`, `username()`, `url()`, `password(len)`, `ipv4()`, `ipv6()` |
 | Phone & Location | `phoneMobile(country)`, `phoneMobile(country, format)`, `phoneTollFree()`, `phoneTollFree(country)`, `city(country)`, `postalCode(country)`, `latitude()`, `longitude()` |
 | Date | `dateToday()`, `dateNow()`, `datePast(days)`, `dateFuture(days)`, `dateBetween(from, to)`, `dateOffset(from, min, max)`, `dateOffset(from, min, max, unit)`, `formatDate(gen, pattern)`, `formatDateTime(gen, pattern)` |

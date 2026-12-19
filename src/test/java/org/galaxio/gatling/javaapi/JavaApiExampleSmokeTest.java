@@ -37,6 +37,7 @@ class JavaApiExampleSmokeTest {
     @DisplayName("Legacy feeders (Java API wrappers)")
     class LegacyFeeders {
 
+        @SuppressWarnings("deprecation")
         @Test
         void uuidFeederProducesRfc4122Format() {
             var record = next(RandomUUIDFeeder("uuid"));
@@ -53,6 +54,7 @@ class JavaApiExampleSmokeTest {
             assertThat(LocalDate.parse(date)).isNotNull();
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void randomDateFeederProducesValidDate() {
             var record = next(RandomDateFeeder("rd", 3, 1));
@@ -68,6 +70,7 @@ class JavaApiExampleSmokeTest {
             assertThat(from).isBeforeOrEqualTo(to);
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void digitFeederProducesInteger() {
             var record = next(RandomDigitFeeder("digit"));
@@ -80,12 +83,14 @@ class JavaApiExampleSmokeTest {
             assertThat(record.get("v")).isEqualTo("constant-42");
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void phoneFeederProducesDigitString() {
             var phone = next(RandomPhoneFeeder("phone")).get("phone").toString();
             assertThat(phone).matches("\\+?\\d{6,15}");
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void formattedPhoneMatchesRuFormat() {
             var fmt = PhoneFormatBuilder.apply("+7", 10, List.of("903", "906"), "+X XXX XXX-XX-XX", List.of("123"));
@@ -93,17 +98,20 @@ class JavaApiExampleSmokeTest {
             assertThat(phone).startsWith("+7").matches("\\+7 \\d{3} \\d{3}-\\d{2}-\\d{2}");
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void tollFreePhoneMatchesPattern() {
             var toll = next(RandomPhoneFeeder("toll", TypePhone.TollFreePhoneNumber())).get("toll").toString();
             assertThat(toll).matches("\\(\\d{3}\\) \\d{3}-\\d{4}");
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void randomStringHasExactLength() {
             assertThat(next(RandomStringFeeder("s", 12)).get("s").toString()).hasSize(12);
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void rangeStringWithinBounds() {
             var s = next(RandomRangeStringFeeder("rs", 4, 8, "abc")).get("rs").toString();
@@ -126,12 +134,14 @@ class JavaApiExampleSmokeTest {
             assertThat(v).hasSize(6).matches("[A-Z]{2}[0-9]{4}");
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void panFeederProduces16DigitsWithBin() {
             var pan = next(RandomPANFeeder("pan", "421345", "541673")).get("pan").toString();
             assertThat(pan).hasSize(16).matches("\\d+");
         }
 
+        @SuppressWarnings("deprecation")
         static Stream<Arguments> govIdFeeders() {
             return Stream.of(
                     Arguments.of("NatITN", RandomNatITNFeeder("v"), 12),
@@ -150,6 +160,7 @@ class JavaApiExampleSmokeTest {
             assertThat(value).hasSize(length).matches("\\d+");
         }
 
+        @SuppressWarnings("deprecation")
         @Test
         void psrnspFeederProduces15DigitsStartingWith3() {
             var value = next(RandomPSRNSPFeeder("v")).get("v").toString();
@@ -262,24 +273,47 @@ class JavaApiExampleSmokeTest {
             var record = next(GeneratedFeeder(
                     field("int", intBetween(1, 1000)),
                     field("long", longBetween(1L, 1000000L)),
+                    field("float", floatBetween(0.0f, 100.0f)),
                     field("double", doubleBetween(0.0, 100.0)),
                     field("bool", booleanValue())
             ));
             assertThat((Integer) record.get("int")).isBetween(1, 1000);
             assertThat((Long) record.get("long")).isBetween(1L, 1000000L);
+            assertThat((Float) record.get("float")).isGreaterThanOrEqualTo(0.0f).isLessThan(100.0f);
             assertThat((Double) record.get("double")).isBetween(0.0, 100.0);
             assertThat(record.get("bool")).isInstanceOf(Boolean.class);
+        }
+
+        @Test
+        void floatBetweenRejectsInvertedBoundsAndHandlesPointRange() {
+            assertThat(next(GeneratedFeeder("f", floatBetween(2.5f, 2.5f))).get("f")).isEqualTo(2.5f);
+            assertThatThrownBy(() -> floatBetween(5.0f, 1.0f))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         static Stream<Arguments> stringGenerators() {
             return Stream.of(
                     Arguments.of("alpha", alphabetic(10), 10, "[a-zA-Z]+"),
                     Arguments.of("alphanum", alphanumeric(12), 12, "[a-zA-Z0-9]+"),
+                    Arguments.of("fromAlphabet", fromAlphabet("abc", 8), 8, "[abc]{8}"),
                     Arguments.of("matching", matching("[A-Z]{2}[0-9]{4}"), 6, "[A-Z]{2}[0-9]{4}"),
                     Arguments.of("num", numeric(8), 8, "\\d+"),
                     Arguments.of("hex", hex(16), 16, "[0-9a-f]+"),
                     Arguments.of("cyr", cyrillic(6), 6, "[Ѐ-ӿ]{6}")
             );
+        }
+
+        @Test
+        void fromAlphabetAndLengthBetweenEnforceBounds() {
+            var value = next(GeneratedFeeder("s", lengthBetween(4, 7, "ab"))).get("s").toString();
+            assertThat(value.length()).isBetween(4, 7);
+            assertThat(value).matches("[ab]+");
+            assertThatThrownBy(() -> fromAlphabet("", 4).sample())
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> fromAlphabet("abc", 0).sample())
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> lengthBetween(6, 3, "abc"))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
