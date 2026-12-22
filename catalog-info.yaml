@@ -5,7 +5,9 @@ metadata:
   description: Gatling DSL extensions library for feeders, transactions, assertions, templates, config management, JWT generation, and Redis integration
   annotations:
     github.com/project-slug: galax-io/gatling-picatinny
-    galaxio.io/plans.opennfr: "contract: renders requirements into Gatling assertions"
+    galaxio.io/uses.opennfr: "contract: renders requirements into Gatling assertions"
+    galaxio.io/uses.galaxio-cli: "api: CI renders the template projects with the CLI"
+    galaxio.io/uses.templates-gatling: "template: CI builds the projects of the gatling pack against this library"
     galaxio.io/plans.docker-images: "runtime: CI runs the example simulations in the Gatling runtime image"
     galaxio.io/uses.spec-kit-galaxio-bootstrap: "process: created from the template, takes process updates via copier update"
 spec:
@@ -13,4 +15,7 @@ spec:
   lifecycle: production
   owner: galaxio
   dependsOn:
+    - component:default/opennfr
+    - component:default/galaxio-cli
+    - component:default/templates-gatling
     - component:default/spec-kit-galaxio-bootstrap
