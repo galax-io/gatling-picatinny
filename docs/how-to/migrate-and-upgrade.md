@@ -6,7 +6,7 @@ Use this guide when upgrading from an older Picatinny version (`1.16.0`+) or rep
 
 | Version | Focus | Kind | Action required |
 |---|---|---|---|
-| **v1.31.0** | 2.0.0 prep & deprecations | Deprecation | Non-numeric `since` values normalized to `"1.31.0"`; Scala `ProfileBuilder`, legacy Scala Redis `DEL`/`SREM`/`SADD` builders and ops, Java `Feeders.Random*Feeder` (except `RandomDateRangeFeeder`), and Java `RandomDataGenerators` legacy helpers marked deprecated (`FakerApi` adds `fromAlphabet`, `lengthBetween`, `floatBetween`). Under `-Werror`, see [Handle Deprecation Warnings Under `-Werror`](#handle-deprecation-warnings-under--werror). |
+| **Next release** (after `v1.31.0`, on `main`) | 2.0.0 prep, deprecations & stricter checks | Deprecation, behavioral | Non-numeric `since` values normalized to `"1.31.0"`; Scala `ProfileBuilder`, legacy Scala Redis `DEL`/`SREM`/`SADD` builders and ops, Java `Feeders.Random*Feeder` (except `RandomDateRangeFeeder`), and Java `RandomDataGenerators` legacy helpers marked deprecated (`FakerApi` adds `fromAlphabet`, `lengthBetween`, `floatBetween`). Under `-Werror`, see [Handle Deprecation Warnings Under `-Werror`](#handle-deprecation-warnings-under--werror). `HttpJsonFeeder` throws `HttpClientException` on a non-2xx response; `RandomDataGenerators.alphanumericString` throws `IllegalArgumentException` for `length <= 0`; `caelum-stella-core` is no longer a runtime dependency, so declare it yourself if your code imports `br.com.caelum.stella`. |
 | **v1.23.0** | Secret masking & logging | Behavioral | Add your own `logback.xml` (Picatinny no longer ships one); capture banner/diagnostics via SLF4J category `org.galaxio.gatling.diagnostics`; declare custom sensitive keys in `picatinny.redaction.additionalSensitiveKeys`. |
 | **v1.22.0** | Config & cookie fixes | Behavioral | Remove manual `Cookie` headers after `restoreCookies` (cookies now auto-send via the jar); remove any workarounds for truncated decimal `intensity` or exclusive `randomValue` upper bounds. |
 | **v1.21.0** | Feeders, Generators & JWT | Correctness | Re-baseline tests that asserted on old malformed feeder/generator/JWT outputs. |
@@ -152,7 +152,7 @@ When passing the flag directly on the command line (without sbt string escaping)
 
 ## Migrate from Legacy `ProfileBuilder` to `ProfileBuilderNew`
 
-`ProfileBuilder` and the `profile.http.{buildHttpProfileFromYaml, buildHttpProfileFromConf}` helpers are deprecated since `1.31.0`. Move YAML traffic profiles to `ProfileBuilderNew.buildFromYaml(path)`:
+`ProfileBuilder` and the `profile.http.{buildHttpProfileFromYaml, buildHttpProfileFromConf}` helpers are deprecated in the release after `v1.31.0` (the annotations read `since = "1.31.0"`). Move YAML traffic profiles to `ProfileBuilderNew.buildFromYaml(path)`:
 
 - Scala: `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml(path).selectProfile(name).toRandomScenario`
 - Java / Kotlin: `org.galaxio.gatling.javaapi.profile.ProfileBuilderNew.buildFromYaml(path).selectProfile(name).toRandomScenario()`

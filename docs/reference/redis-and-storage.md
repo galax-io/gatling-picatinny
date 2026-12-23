@@ -91,4 +91,4 @@ CREATE TABLE IF NOT EXISTS <tableName> (
 )
 ```
 
-No JDBC driver is bundled by `gatling-picatinny`; add your database driver (tested against PostgreSQL) to your project's dependencies.
+PostgreSQL is the only supported database. No JDBC driver is bundled by `gatling-picatinny`; add the PostgreSQL driver to your project's dependencies.

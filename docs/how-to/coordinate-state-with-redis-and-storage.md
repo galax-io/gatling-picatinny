@@ -66,7 +66,7 @@ setUp(
 )
 ```
 
-For `JdbcStorageBackend` (which appends rows on `save`), call `backend.clear()` before saving new records if you want to replace earlier runs' data, and add your JDBC driver dependency (such as PostgreSQL) to your build.
+For `JdbcStorageBackend` (which appends rows on `save`), call `backend.clear()` before saving new records if you want to replace earlier runs' data, and add the PostgreSQL JDBC driver to your build (PostgreSQL is the only supported database).
 
 ### Phase 2: Load and Feed Records in a Subsequent Simulation
 
