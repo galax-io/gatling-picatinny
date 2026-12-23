@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.{ChronoUnit, TemporalUnit}
 import java.time.{LocalDateTime, ZoneId}
 
-@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.date.range with GeneratedFeeder.records instead", "1.31.0")
+@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.date.range with GeneratedFeeder.records instead", "1.32.0")
 object RandomDateRangeFeeder {
 
   def apply(

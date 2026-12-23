@@ -3,7 +3,7 @@ package org.galaxio.gatling.feeders
 import io.gatling.core.feeder.Feeder
 import org.galaxio.gatling.feeders.faker.GovIdGenerators
 
-@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.passport.ru with GeneratedFeeder instead", "1.31.0")
+@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.passport.ru with GeneratedFeeder instead", "1.32.0")
 object RandomRusPassportFeeder {
 
   /** Creates a feeder that generates a random russian passport series and number

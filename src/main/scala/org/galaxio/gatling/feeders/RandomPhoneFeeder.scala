@@ -5,7 +5,7 @@ import org.galaxio.gatling.utils.RandomPhoneGenerator
 import org.galaxio.gatling.utils.phone.TypePhone.TypePhone
 import org.galaxio.gatling.utils.phone.{PhoneFormat, TypePhone}
 
-@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.phone with GeneratedFeeder instead", "1.31.0")
+@deprecated("Use org.galaxio.gatling.feeders.faker.Faker.phone with GeneratedFeeder instead", "1.32.0")
 object RandomPhoneFeeder {
 
   def apply(

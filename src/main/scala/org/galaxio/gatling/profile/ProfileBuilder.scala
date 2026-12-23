@@ -4,7 +4,7 @@ import pureconfig.{ConfigReader, ConfigSource}
 
 import scala.reflect.ClassTag
 
-@deprecated("Use ProfileBuilderNew instead", "1.31.0")
+@deprecated("Use ProfileBuilderNew instead", "1.32.0")
 class ProfileBuilder[A <: ProfileConfig] {
 
   def buildFromYaml(path: String)(implicit evidence: ClassTag[A], reader: ConfigReader[A]): A =

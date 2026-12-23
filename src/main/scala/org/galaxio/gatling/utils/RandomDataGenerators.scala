@@ -38,7 +38,7 @@ object RandomDataGenerators {
     * @throws java.lang.IllegalArgumentException
     *   if `alphabet` is empty or `length` is less than or equal to 0
     */
-  @deprecated("Use Faker.string.fromAlphabet (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.string.fromAlphabet (with GeneratedFeeder) instead", "1.32.0")
   def randomString(alphabet: String)(length: Int): String = stringFromAlphabet(alphabet, length)
 
   // The body of the deprecated `randomString`: the Faker API and the helpers that stay call this instead.
@@ -118,7 +118,7 @@ object RandomDataGenerators {
     * @return
     *   a randomly generated UUID in string format
     */
-  @deprecated("Use Faker.uuid.string (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.uuid.string (with GeneratedFeeder) instead", "1.32.0")
   def randomUUID: String = FastUUID.toString(UUID.randomUUID)
 
   /** Generates a random value of type `T` using the provided implicit `RandomProvider`.
@@ -132,7 +132,7 @@ object RandomDataGenerators {
     */
   @deprecated(
     "Use Faker.number.int / Faker.number.long / Faker.number.float / Faker.number.double (with GeneratedFeeder) instead",
-    "1.31.0",
+    "1.32.0",
   )
   def randomValue[T]()(implicit rng: RandomProvider[T]): T = rng.random()
 
@@ -147,7 +147,7 @@ object RandomDataGenerators {
     */
   @deprecated(
     "Use Faker.number.int / Faker.number.long / Faker.number.float / Faker.number.double (with GeneratedFeeder) instead",
-    "1.31.0",
+    "1.32.0",
   )
   def randomValue[T](max: T)(implicit rng: RandomProvider[T]): T = nextValue(max)
 
@@ -172,7 +172,7 @@ object RandomDataGenerators {
     */
   @deprecated(
     "Use Faker.number.int / Faker.number.long / Faker.number.float / Faker.number.double (with GeneratedFeeder) instead",
-    "1.31.0",
+    "1.32.0",
   )
   def randomValue[T](min: T, max: T)(implicit rng: RandomProvider[T], ord: Ordering[T]): T = nextValue(min, max)
 
@@ -184,28 +184,28 @@ object RandomDataGenerators {
       max
   }
 
-  @deprecated("Use Faker.finance.pan (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.finance.pan (with GeneratedFeeder) instead", "1.32.0")
   def randomPAN(bins: String*): String = GovIdGenerators.pan(bins: _*)
 
-  @deprecated("Use Faker.ru.ogrn (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.ru.ogrn (with GeneratedFeeder) instead", "1.32.0")
   def randomOGRN(): String = GovIdGenerators.ogrn()
 
-  @deprecated("Use Faker.ru.ogrnip (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.ru.ogrnip (with GeneratedFeeder) instead", "1.32.0")
   def randomPSRNSP(): String = GovIdGenerators.ogrnip()
 
-  @deprecated("Use Faker.ru.kpp (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.ru.kpp (with GeneratedFeeder) instead", "1.32.0")
   def randomKPP(): String = GovIdGenerators.kpp()
 
-  @deprecated("Use Faker.ru.inn.person (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.ru.inn.person (with GeneratedFeeder) instead", "1.32.0")
   def randomNatITN(): String = GovIdGenerators.natITN()
 
-  @deprecated("Use Faker.ru.inn.company (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.ru.inn.company (with GeneratedFeeder) instead", "1.32.0")
   def randomJurITN(): String = GovIdGenerators.jurITN()
 
-  @deprecated("Use Faker.ru.snils (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.ru.snils (with GeneratedFeeder) instead", "1.32.0")
   def randomSNILS(): String = GovIdGenerators.snils()
 
-  @deprecated("Use Faker.passport.ru (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.passport.ru (with GeneratedFeeder) instead", "1.32.0")
   def randomRusPassport(): String = GovIdGenerators.rusPassport()
 
   private def validateDelta(positiveDelta: Int, negativeDelta: Int): Unit = {
@@ -234,7 +234,7 @@ object RandomDataGenerators {
     * @throws java.lang.IllegalArgumentException
     *   if `positiveDelta` or `negativeDelta` is negative
     */
-  @deprecated("Use Faker.date.offset with Faker.date.formatDateTime (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.date.offset with Faker.date.formatDateTime (with GeneratedFeeder) instead", "1.32.0")
   def randomDate(
       positiveDelta: Int,
       negativeDelta: Int,
@@ -267,7 +267,7 @@ object RandomDataGenerators {
     * @throws java.lang.IllegalArgumentException
     *   if `offsetDate` is 0
     */
-  @deprecated("Use Faker.date.offset with Faker.date.formatDateTime (with GeneratedFeeder) instead", "1.31.0")
+  @deprecated("Use Faker.date.offset with Faker.date.formatDateTime (with GeneratedFeeder) instead", "1.32.0")
   def randomDate(
       offsetDate: Long,
       datePattern: String = "yyyy-MM-dd",

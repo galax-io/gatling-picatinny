@@ -8,7 +8,7 @@ import io.gatling.core.stats.StatsEngine
 import io.gatling.core.structure.ScenarioContext
 import io.gatling.core.util.NameGen
 
-@deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SRem instead", "1.31.0")
+@deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SRem instead", "1.32.0")
 case class RedisSremAction(
     ctx: ScenarioContext,
     next: Action,
