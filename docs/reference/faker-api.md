@@ -168,7 +168,7 @@ In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` al
 
 ## Java and Kotlin `FakerApi` (`org.galaxio.gatling.javaapi.FakerApi`)
 
-`FakerApi` exposes flat static methods for use with `Feeders.GeneratedFeeder`:
+`FakerApi` exposes flat static methods for use with `Feeders.GeneratedFeeder` (`fromAlphabet`, `lengthBetween`, and `floatBetween` are not in the released `v1.31.0`; they ship in the next release):
 
 | Category | Methods in `FakerApi` |
 |---|---|

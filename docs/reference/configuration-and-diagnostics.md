@@ -121,7 +121,7 @@ Sensitivity is evaluated on the **last path segment** (split on `.` and `/`), sp
 | Compound terms | `apikey`, `privatekey`, `clientsecret`, `accesskey`, `secretkey` (+ user `additionalSensitiveKeys`) | Matched against contiguous suffix-anchored word runs |
 | Suffix floor | Any joined segment ending with a strong or compound term | Catches separator-less keys such as `dbpassword` or `apisecret` while keeping `secretariat` or `apiKeyboard` visible |
 
-URL userinfo stripping removes `user:password@` credentials from `baseUrl` when rendering the startup banner.
+URL credentials are masked by value, whatever the key is called: the userinfo of `scheme://user:password@host` becomes `scheme://******@host` in `SimulationConfig` reads (nested blocks included), in every `Diagnostics` JVM argument, and in the `VaultFeeder` plaintext-HTTP warning. The startup banner masks it in `baseUrl`, also in the `//user:password@host` form. `picatinny.redaction.replacement` applies to config reads and JVM arguments; the banner and the `VaultFeeder` warning always print `******`. Credentials elsewhere in a URL, such as a `?password=` query parameter, are not detected by this rule.
 
 ## Startup Banner and Diagnostics (`Utility`)
 

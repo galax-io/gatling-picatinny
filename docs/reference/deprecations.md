@@ -4,6 +4,8 @@ Deprecated public symbols emit `@deprecated` (Scala) or `@Deprecated` (Java) com
 
 All non-numeric `since` labels from earlier releases (`"faker-api"`, `"picatinny 0.x"`) were normalized to `"1.31.0"`.
 
+The `1.31.0` deprecations below, the label normalization, and the `FakerApi` methods `fromAlphabet`, `floatBetween`, and `lengthBetween` are not in the released `v1.31.0`. They are on `main` and ship in the next release, although their annotations read `since = "1.31.0"`.
+
 ## Assertions
 
 | Deprecated symbol | Since | Replacement |
