@@ -14,15 +14,15 @@ object RedisActionBuilder {
   implicit class RedisClientPoolOps(clientPool: RedisClientPool) {
 
     // Legacy methods (backward compatible)
-    @deprecated("Use GenericRedisActionBuilder with RedisCommand.Keys.Del instead", "1.31.0")
+    @deprecated("Use GenericRedisActionBuilder with RedisCommand.Keys.Del instead", "1.32.0")
     def DEL(key: Expression[Any], keys: Expression[Any]*): RedisDelActionBuilder =
       RedisDelActionBuilder(clientPool, key, keys)
 
-    @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SRem instead", "1.31.0")
+    @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SRem instead", "1.32.0")
     def SREM(key: Expression[Any], value: Expression[Any], values: Expression[Any]*): RedisSremActionBuilder =
       RedisSremActionBuilder(clientPool, key, value, values)
 
-    @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SAdd instead", "1.31.0")
+    @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SAdd instead", "1.32.0")
     def SADD(key: Expression[Any], value: Expression[Any], values: Expression[Any]*): RedisSaddActionBuilder =
       RedisSaddActionBuilder(clientPool, key, value, values)
 
@@ -315,13 +315,13 @@ object RedisActionBuilder {
   // logged at DEBUG and the operation proceeds with the successfully resolved subset) until those
   // Actions are removed in 2.0.0. Routing through GenericRedisActionBuilder would flip those
   // semantics to strict markAsFailed, breaking existing users.
-  @deprecated("Use GenericRedisActionBuilder with RedisCommand.Keys.Del instead", "1.31.0")
+  @deprecated("Use GenericRedisActionBuilder with RedisCommand.Keys.Del instead", "1.32.0")
   case class RedisDelActionBuilder(clientPool: RedisClientPool, key: Expression[Any], keys: Seq[Expression[Any]])
       extends ActionBuilder {
     override def build(ctx: ScenarioContext, next: Action): Action = RedisDelAction(ctx, next, clientPool, key, keys)
   }
 
-  @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SRem instead", "1.31.0")
+  @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SRem instead", "1.32.0")
   case class RedisSremActionBuilder(
       clientPool: RedisClientPool,
       key: Expression[Any],
@@ -331,7 +331,7 @@ object RedisActionBuilder {
     override def build(ctx: ScenarioContext, next: Action): Action = RedisSremAction(ctx, next, clientPool, key, value, values)
   }
 
-  @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SAdd instead", "1.31.0")
+  @deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SAdd instead", "1.32.0")
   case class RedisSaddActionBuilder(
       clientPool: RedisClientPool,
       key: Expression[Any],

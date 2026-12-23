@@ -5,7 +5,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 import scala.reflect.runtime.{universe => ru}
 
-/** Verifies that compiler deprecations introduced or normalized in 1.31.0 carry numeric `since = "1.31.0"` and that APIs
+/** Verifies that compiler deprecations introduced or normalized in 1.32.0 carry numeric `since = "1.32.0"` and that APIs
   * without a 1.x replacement remain undeprecated (test-model layer 5).
   *
   * Symbols are resolved reflectively by name so this suite stays free of `@nowarn`.
@@ -16,7 +16,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
 
   "Scala legacy Redis deprecations" should {
 
-    "mark Redis action classes with since = 1.31.0" in {
+    "mark Redis action classes with since = 1.32.0" in {
       List(
         "org.galaxio.gatling.redis.RedisDelAction",
         "org.galaxio.gatling.redis.RedisSaddAction",
@@ -28,7 +28,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "mark legacy RedisActionBuilder case classes and ops methods with since = 1.31.0" in {
+    "mark legacy RedisActionBuilder case classes and ops methods with since = 1.32.0" in {
       val builderObjType = mirror.staticModule("org.galaxio.gatling.redis.RedisActionBuilder").moduleClass.asClass.toType
       List(
         "RedisDelActionBuilder",
@@ -56,7 +56,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
 
   "Scala legacy ProfileBuilder deprecations" should {
 
-    "mark ProfileBuilder and profile.http loaders with since = 1.31.0" in {
+    "mark ProfileBuilder and profile.http loaders with since = 1.32.0" in {
       symbolDeprecationSinces(mirror.staticClass("org.galaxio.gatling.profile.ProfileBuilder")) shouldBe List(ExpectedSince)
 
       val httpPkgType = mirror.staticModule("org.galaxio.gatling.profile.http.package").moduleClass.asClass.toType
@@ -74,7 +74,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
 
   "Scala legacy feeder deprecations" should {
 
-    "mark all 16 Random*/Regex feeders with since = 1.31.0" in {
+    "mark all 16 Random*/Regex feeders with since = 1.32.0" in {
       val feeders = List(
         "RandomDateFeeder",
         "RandomDateRangeFeeder",
@@ -104,7 +104,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
 
   "Java facade deprecations" should {
 
-    "mark Feeders.Random*Feeder (except RandomDateRangeFeeder) and RegexFeeder with @Deprecated(since = 1.31.0)" in {
+    "mark Feeders.Random*Feeder (except RandomDateRangeFeeder) and RegexFeeder with @Deprecated(since = 1.32.0)" in {
       val feedersClass       = Class.forName("org.galaxio.gatling.javaapi.Feeders")
       val expectedDeprecated = Set(
         "RandomDateFeeder",
@@ -134,7 +134,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "mark deprecated javaapi.utils.RandomDataGenerators methods with @Deprecated(since = 1.31.0)" in {
+    "mark deprecated javaapi.utils.RandomDataGenerators methods with @Deprecated(since = 1.32.0)" in {
       val rdgClass           = Class.forName("org.galaxio.gatling.javaapi.utils.RandomDataGenerators")
       val expectedDeprecated = Set(
         "randomString",
@@ -194,7 +194,7 @@ class DeprecationsSpec extends AnyWordSpec with Matchers {
 
 object DeprecationsSpec {
 
-  val ExpectedSince: String = "1.31.0"
+  val ExpectedSince: String = "1.32.0"
 
   val mirror: ru.Mirror = ru.runtimeMirror(getClass.getClassLoader)
 

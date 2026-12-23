@@ -8,7 +8,7 @@ import io.gatling.core.stats.StatsEngine
 import io.gatling.core.structure.ScenarioContext
 import io.gatling.core.util.NameGen
 
-@deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SAdd instead", "1.31.0")
+@deprecated("Use GenericRedisActionBuilder with RedisCommand.Sets.SAdd instead", "1.32.0")
 case class RedisSaddAction(
     ctx: ScenarioContext,
     next: Action,

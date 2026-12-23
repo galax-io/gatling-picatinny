@@ -2,9 +2,9 @@
 
 Deprecated public symbols emit `@deprecated` (Scala) or `@Deprecated` (Java) compiler warnings. Per the project's versioning policy, deprecated APIs remain functional through the `1.x` line and are removed no earlier than `2.0.0+`.
 
-All non-numeric `since` labels from earlier releases (`"faker-api"`, `"picatinny 0.x"`) were normalized to `"1.31.0"`.
+All non-numeric `since` labels from earlier releases (`"faker-api"`, `"picatinny 0.x"`) were normalized to `"1.32.0"`.
 
-The `1.31.0` deprecations below, the label normalization, and the `FakerApi` methods `fromAlphabet`, `floatBetween`, and `lengthBetween` are not in the released `v1.31.0`. They are on `main` and ship in the next release, although their annotations read `since = "1.31.0"`.
+The `1.32.0` deprecations below, the label normalization, and the `FakerApi` methods `fromAlphabet`, `floatBetween`, and `lengthBetween` are on `main` and ship in `v1.32.0`. The released `v1.31.0` does not have them.
 
 ## Assertions
 
@@ -18,15 +18,15 @@ The `1.31.0` deprecations below, the label normalization, and the `FakerApi` met
 
 | Deprecated symbol | Since | Replacement |
 |---|---|---|
-| `org.galaxio.gatling.redis.RedisSaddAction` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` |
-| `org.galaxio.gatling.redis.RedisSremAction` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SRem` |
-| `org.galaxio.gatling.redis.RedisDelAction` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` |
-| `org.galaxio.gatling.redis.RedisActionBuilder.RedisSaddActionBuilder` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` |
-| `org.galaxio.gatling.redis.RedisActionBuilder.RedisSremActionBuilder` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SRem` |
-| `org.galaxio.gatling.redis.RedisActionBuilder.RedisDelActionBuilder` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` |
-| `RedisClientPoolOps.SADD` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` |
-| `RedisClientPoolOps.SREM` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SRem` |
-| `RedisClientPoolOps.DEL` | `1.31.0` | `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` |
+| `org.galaxio.gatling.redis.RedisSaddAction` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` |
+| `org.galaxio.gatling.redis.RedisSremAction` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SRem` |
+| `org.galaxio.gatling.redis.RedisDelAction` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` |
+| `org.galaxio.gatling.redis.RedisActionBuilder.RedisSaddActionBuilder` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` |
+| `org.galaxio.gatling.redis.RedisActionBuilder.RedisSremActionBuilder` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SRem` |
+| `org.galaxio.gatling.redis.RedisActionBuilder.RedisDelActionBuilder` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` |
+| `RedisClientPoolOps.SADD` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SAdd` |
+| `RedisClientPoolOps.SREM` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Sets.SRem` |
+| `RedisClientPoolOps.DEL` | `1.32.0` | `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` |
 
 Java `RedisClientPoolJava.{DEL, SREM, SADD}` are not `@Deprecated` in `1.x` because `RedisClientPoolJava` has no `1.x` replacement returning `RedisGenericActionBuilder` for those commands.
 
@@ -34,13 +34,13 @@ Java `RedisClientPoolJava.{DEL, SREM, SADD}` are not `@Deprecated` in `1.x` beca
 
 | Deprecated symbol | Since | Replacement |
 |---|---|---|
-| `org.galaxio.gatling.profile.ProfileBuilder` | `1.31.0` | `org.galaxio.gatling.profile.ProfileBuilderNew` |
-| `org.galaxio.gatling.profile.http.buildHttpProfileFromYaml` | `1.31.0` | `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml` |
-| `org.galaxio.gatling.profile.http.buildHttpProfileFromConf` | `1.31.0` | `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml` |
+| `org.galaxio.gatling.profile.ProfileBuilder` | `1.32.0` | `org.galaxio.gatling.profile.ProfileBuilderNew` |
+| `org.galaxio.gatling.profile.http.buildHttpProfileFromYaml` | `1.32.0` | `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml` |
+| `org.galaxio.gatling.profile.http.buildHttpProfileFromConf` | `1.32.0` | `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml` |
 
 ## Feeders (`org.galaxio.gatling.feeders` and `javaapi.Feeders`)
 
-All Scala `Random*Feeder` objects and `RegexFeeder`, and all corresponding Java `Feeders.Random*Feeder` and `Feeders.RegexFeeder` methods (except Java `Feeders.RandomDateRangeFeeder`), are deprecated (`since = "1.31.0"`):
+All Scala `Random*Feeder` objects and `RegexFeeder`, and all corresponding Java `Feeders.Random*Feeder` and `Feeders.RegexFeeder` methods (except Java `Feeders.RandomDateRangeFeeder`), are deprecated (`since = "1.32.0"`):
 
 | Deprecated feeder | Replacement (`Faker.*` with `GeneratedFeeder` / `FakerApi`) |
 |---|---|
@@ -63,7 +63,7 @@ All Scala `Random*Feeder` objects and `RegexFeeder`, and all corresponding Java 
 
 ## Data Generator Helpers (`utils.RandomDataGenerators` and `javaapi.utils.RandomDataGenerators`)
 
-Deprecated (`since = "1.31.0"`):
+Deprecated (`since = "1.32.0"`):
 
 | Deprecated helper | Replacement (`Faker.*` / `FakerApi.*`) | Notes |
 |---|---|---|
