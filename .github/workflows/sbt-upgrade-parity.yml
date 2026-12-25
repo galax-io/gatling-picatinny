@@ -233,10 +233,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "base pins: $(grep -h '^sbt.version' project/build.properties || true)"
-          # $PUBLISH_TASKS is word-split on purpose: it holds one or two sbt commands.
+          read -r -a publish_tasks <<< "$PUBLISH_TASKS"
           sbt --batch -Dsbt.ivy.home="$PARITY_IVY_HOME" -Dmaven.repo.local="$BASE_M2" \
             "set ThisBuild / version := \"$BASE_VERSION\"" \
-            $PUBLISH_TASKS 2>&1 | tee "$REPORT_DIR/publish-base.log"
+            "${publish_tasks[@]}" 2>&1 | tee "$REPORT_DIR/publish-base.log"
 
       - name: Publish the head with its pinned launcher
         id: publish-head
@@ -246,9 +246,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "head pins: $(grep -h '^sbt.version' project/build.properties || true)"
+          read -r -a publish_tasks <<< "$PUBLISH_TASKS"
           sbt --batch -Dsbt.ivy.home="$PARITY_IVY_HOME" -Dmaven.repo.local="$HEAD_M2" \
             "set ThisBuild / version := \"$HEAD_VERSION\"" \
-            $PUBLISH_TASKS 2>&1 | tee "$REPORT_DIR/publish-head.log"
+            "${publish_tasks[@]}" 2>&1 | tee "$REPORT_DIR/publish-head.log"
 
       # Artifact set: every published file (checksums aside) of every module, version-normalized.
       # For modules matching $ARTIFACT_SUFFIXES: the normalized POM, each jar's entry list, and the
@@ -411,8 +412,8 @@ jobs:
           echo "projects: ${projects[*]}"
 
           # The artifact IDs the base published, as a Scala Set literal.
-          published=$(find "$BASE_M2" -type d -name "$BASE_VERSION" -exec dirname {} \; \
-            | xargs -n1 basename | sort -u | sed 's/.*/"&"/' | paste -sd, -)
+          published=$(find "$BASE_M2" -type d -name "$BASE_VERSION" -exec sh -c 'for d; do basename "$(dirname "$d")"; done' _ {} + \
+            | sort -u | sed 's/.*/"&"/' | paste -sd, -)
           echo "base modules: ${published}"
 
           # Each jar the head published, as a Scala Map[String, java.io.File] literal keyed by its
