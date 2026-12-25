@@ -125,9 +125,14 @@ Default to the minimal change that satisfies the task.
 - Changing serialized config/profile formats MUST be explicitly authorized.
 - Complexity MUST be justified in the plan's Complexity Tracking table when a
   constitution principle is bent.
-- Comments MUST be used strictly for documentation (public API docs, docstrings, generated or
-  contract documentation), and say why, not what. They MUST NEVER explain hacks, workarounds,
-  or unclear code — fix the underlying code or design instead.
+- **Documentation-only comments:** Code comments MUST be used strictly for documentation
+  attached to packages or declarations (public API docs, docstrings, generated or contract
+  documentation) and mandatory tool directives (`// Deprecated:`, `//nolint:` with reason,
+  `//go:`, `# shellcheck disable=`, action SHA version pins, or compiler-warning suppressions).
+  Explanatory comments inside function, method, or test bodies — whether explaining what or
+  why, or excusing hacks, workarounds, or unclear code — are FORBIDDEN: fix the underlying
+  code or design so it is self-explanatory. Where code you change holds such a comment, remove
+  it and rework the code it excuses.
 
 Rationale: a small change can be reviewed and taken back; every dependency and
 every abstraction added to a library becomes its users' as well.
@@ -178,4 +183,4 @@ resolves and runs on.
 - A violation of a principle requires explicit justification in the plan's Complexity Tracking
   table.
 
-**Version**: 2.0.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-13
+**Version**: 2.1.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-25
