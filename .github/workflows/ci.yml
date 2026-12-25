@@ -115,6 +115,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
       - run: sbt scalafmtCheckAll scalafmtSbtCheck
 
@@ -126,6 +128,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
       # Idiomatic-Scala gate (#273): DisableSyntax + ProcedureSyntax + RemoveUnused + OrganizeImports.
       # Local fix: sbt scalafixAll scalafmtAll. Escape hatch: per-site `// scalafix:ok <Rule>` with justification.
@@ -139,6 +143,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # The parity gate is self-contained, so its scope decision (does this PR upgrade sbt?) is
       # tested by running the block the workflow marks against fixture build.properties trees.
       - run: scripts/test-sbt-upgrade-parity-scope.sh
@@ -151,6 +157,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
       # ADVISORY check (#274): NEVER blocks a merge — incompatibilities vs the latest published
       # release surface as warning annotations on the PR; reviewing them is a release-checklist
@@ -184,6 +192,8 @@ jobs:
         java-version: ['17', '21']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
         with:
           java-version: ${{ matrix.java-version }}
@@ -218,6 +228,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
       - name: Publish local Picatinny artifact
         shell: bash
@@ -251,6 +263,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
       - name: Example overlay e2e
         env:
@@ -298,6 +312,8 @@ jobs:
         template: [java-maven, kotlin-gradle, scala-sbt]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/sbt-setup
         with:
@@ -442,6 +458,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/sbt-setup
       - name: Coverage
         run: sbt clean coverage "Test/testOnly" "integration/testOnly" coverageOff coverageReport coverageAggregate

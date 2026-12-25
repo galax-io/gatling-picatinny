@@ -1,0 +1,19 @@
+# Narrow zizmor exclusions for pre-existing findings.
+rules:
+  artipacked:
+    ignore:
+      # release.yml is untouched in this rollout.
+      - release.yml
+  excessive-permissions:
+    ignore:
+      # Pre-existing workflow-level checks/pull-requests write permissions in ci.yml for test result publishing.
+      - ci.yml
+  self-repository:
+    ignore:
+      # actionlint 1.7.12 requires './...' and rejects zizmor's '$/...' syntax.
+      - ci.yml
+      - release.yml
+  superfluous-actions:
+    ignore:
+      # release.yml is untouched in this rollout.
+      - release.yml
