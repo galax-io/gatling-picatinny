@@ -191,7 +191,7 @@ All `Faker` generators are thread-safe and can be shared across all Gatling virt
 | Generator family | Underlying RNG / State |
 |---|---|
 | `number.*`, `br.*`, `ar.dni`, `es.nif`, `us.ssn`, `gb.nino`, `fr.nir`, `de.*`, `ru.inn.*`, `ru.kpp`, `ru.snils`, `oneOf`, `lorem.words`, `internet.ipv6` | `java.util.concurrent.ThreadLocalRandom` |
-| `string.*` (except `matching` and `lengthBetween`), `internet.password`, `phone.*` | Shared `scala.util.Random` |
+| `string.*` (except `matching` and `lengthBetween`), `internet.password`, `phone.*`, `finance.pan` (without `bins`) | Shared `scala.util.Random` |
 | `string.lengthBetween`, `internet.email`, `finance.pan` (with `bins`), `passport.ru`, `ru.ogrn`, `ru.ogrnip` | Combination of `ThreadLocalRandom` and shared `scala.util.Random` |
 | `string.matching` | `ThreadLocal` `com.mifmif.common.regex.Generex` |
 | `uuid.*` | `java.util.UUID.randomUUID()` |

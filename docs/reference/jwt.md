@@ -65,7 +65,7 @@ Construct via `ClaimsBuilder()` in Scala or `Jwt.claims()` in Java/Kotlin.
 
 | Language | Method | Behavior |
 |---|---|---|
-| Scala | `session.setJwt(generator, tokenName)` | Generates token and stores under `tokenName`; throws `IllegalStateException` on any validation failure (such as EL resolution, claim coercion, or JSON parsing) |
+| Scala | `session.setJwt(generator, tokenName)` | Generates token and stores under `tokenName`; throws `IllegalStateException` on any validation failure (such as EL resolution, claim coercion, or JSON parsing). When both a payload and claims are set and the resolved payload is not valid JSON, the JSON parser's exception is thrown instead |
 | Scala | `session.setJwtAsBearer(generator, tokenName = "Authorization")` | Stores `"Bearer <token>"` under `tokenName` |
 | Java / Kotlin | `Jwt.setJwt(generator, tokenName)` | Returns `Function<Session, Session>` for `.exec(...)` |
 | Java / Kotlin | `Jwt.setJwtAsBearer(generator)` | Stores `"Bearer <token>"` under `"Authorization"` |
