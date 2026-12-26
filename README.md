@@ -138,7 +138,19 @@ sbt scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check"
 
 # Format and auto-fix Scala code
 sbt scalafixAll scalafmtAll scalafmtSbt
+
+# Check the coverage floors (Docker required)
+sbt clean coverage "Test/testOnly" "integration/testOnly" coverageOff coverageReport coverageAggregate
+
+# Run the benchmarks
+sbt Jmh/run
+
+# Run the shell suites and the scope rule of the sbt upgrade parity gate
+rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
+scripts/test-sbt-upgrade-parity-scope.sh
 ```
+
+Turn the hooks on once per clone: `brew install lefthook sbt ktlint shfmt ruff`, then `scripts/install-hooks.sh`. The commit hook runs the jobs of `lefthook.yml` and then the unit tests, and CI checks the same.
 
 ## Contributing and License
 

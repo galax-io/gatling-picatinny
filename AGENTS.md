@@ -10,22 +10,6 @@ Principal Engineer: Scala, Gatling DSL and Java/Kotlin facade design, HTTP and R
 
 Scala 2.13.18 on sbt 2.0.9, Java 17 (compile target; CI: Temurin 17 and 21), Gatling 3.13.5 (`Provided`). PureConfig, Circe, json4s, Jackson, Scala Logging, Generex, jwt-scala, fast-uuid; ScalaTest, ScalaMock, ScalaCheck, JUnit 5 (sbt-jupiter-interface), Testcontainers, JMH, scalafix, `-Werror` with `-Xlint`.
 
-## Commands
-
-`.sbtopts` sets `--server`: without it sbt 2's thin client joins several commands into one line and can run zero tests. Use `testOnly`, never `test`: on sbt 2 `test` is `testQuick` and reports success having run zero tests.
-
-```bash
-# hooks         scripts/install-hooks.sh once per clone (brew install lefthook sbt ktlint shfmt ruff); the hook runs lefthook.yml and then the unit tests, CI checks the same
-# install       sbt update Test/compile scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" mimaReportBinaryIssues coverage update coverageOff
-# test          sbt compile "Test/testOnly"
-# integration   sbt integration/testOnly
-# benchmarks    sbt Jmh/run
-# release-check sbt clean coverage "Test/testOnly" "integration/testOnly" coverageOff coverageReport coverageAggregate
-# release-check scripts/test-sbt-upgrade-parity-scope.sh
-```
-
-A change is done when the tests above pass and the jobs of `lefthook.yml`, the formatters and linters, find nothing; run them by hand where the hook does not run. The `# release-check` lines are what the release checks besides: run one when the change touches what it checks.
-
 ## Structure
 
 `src/main/scala/org/galaxio/gatling/` -> `config/` simulation config loading, masking, defaults and typed params; `feeders/` random, faker, HTTP, CSV and Vault feeders and feeder syntax; `transactions/` protocol, actors, trackers, actions and builders; `templates/`, `utils/jwt/`, `assertions/`, `profile/` templating, JWT generation, NFR and assertion builders, profile DSL and runtime; `redis/`, `storage/`, `diagnostics/`, `utils/` Redis actions, session storage, startup diagnostics and cross-cutting utilities; `src/main/java/org/galaxio/gatling/javaapi/` -> the thin Java/Kotlin facade; `integration/` -> Testcontainers tests, never published; `examples/` -> consumer projects (Scala sbt, Java Maven, Kotlin Gradle).
@@ -42,17 +26,19 @@ Review runtime-sensitive behaviour carefully: transaction boundaries, feeder det
 
 ## Test Model
 
-The test strategy is the constitution's Principle III, and `TESTING.md` is its authority: the layers, the gates and their escape hatches. This is how each layer runs; a change takes the layers that fit it.
+The test strategy is the constitution's Principle III, and `TESTING.md` is its authority: the layers, the gates and their escape hatches. This is what each layer covers; a change takes the layers that fit it.
 
-| Layer | What it covers | Run |
-|---|---|---|
-| unit / functional | pure functions and HTTP-emitting code with ScalaMock at the edges | `sbt "Test/testOnly"` |
-| DSL / action component | actions, trackers, transactions and builders on the `transactions/Mocks` harness | `sbt "Test/testOnly"` |
-| external integration | Redis, Vault and JDBC in containers (needs Docker), JWT and diagnostics, in `integration/` | `sbt integration/testOnly` |
-| end-to-end | a real `Simulation` against WireMock in the projects under `examples/`, on a locally published artifact; WireMock stays in the examples | the example's own Gatling task (`sbt 'Gatling/testOnly *'`, `mvn gatling:test`, `gradle gatlingRun`); `scripts/test-scala-sbt-template.sh` and `scripts/test-kotlin-gradle-template.sh` |
-| compile guard | public DSL signatures | `sbt "Test/testOnly"` |
-| facade delegation | JUnit 5: facade output equals Scala output | `sbt "Test/testOnly"` |
-| shell | hermetic bash suites of the scripts and git hooks | `bash <suite>` for each `scripts/*_test.sh` and `.githooks/*_test.sh` |
+| Layer | What it covers |
+|---|---|
+| unit / functional | pure functions and HTTP-emitting code with ScalaMock at the edges |
+| DSL / action component | actions, trackers, transactions and builders on the `transactions/Mocks` harness |
+| external integration | Redis, Vault and JDBC in containers (needs Docker), JWT and diagnostics, in `integration/` |
+| end-to-end | a real `Simulation` against WireMock in the projects under `examples/`, on a locally published artifact; WireMock stays in the examples |
+| compile guard | public DSL signatures |
+| facade delegation | JUnit 5: facade output equals Scala output |
+| shell | hermetic bash suites of the scripts and git hooks |
+
+On sbt 2 `test` is `testQuick` and reports success having run zero tests, so only `testOnly` counts as a run. `.sbtopts` sets `--server`: without it sbt 2's thin client joins several commands into one line and can run zero tests.
 
 The coverage floor is 75 percent statement and 66 percent branch (`build.sbt`; the ratchet is in `TESTING.md`).
 
