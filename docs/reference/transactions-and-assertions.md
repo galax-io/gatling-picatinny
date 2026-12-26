@@ -69,10 +69,12 @@ Supported operators (`op`): `lt`, `lte`, `gt`, `gte`, `eq` (mapped to `.lt`, `.l
 ### Refused Shapes and Known Upstream Disagreements
 
 - **Retired metric**: `http.client.request.duration` (retired in OpenNFR `v0.8.0`) is refused with a pointer to `loadtest.request.duration` / `loadtest.group.duration`.
-- **Refused constructs**: `neq`, `sum`, `good`, `bad` with keys other than `{error.type: "*"}`, combining `metric` with `bad`/`good`, empty path parts, wildcards in `loadtest.group.name`, non-integer millisecond thresholds (for example `1.0005 s`).
-- **Known upstream table disagreements followed verbatim**:
+- **Refused constructs**: `neq`, `sum`, `good`, `bad` unless equal to `{error.type: "*"}` (for example `{}` or `{error.type: "500"}` are refused), combining `metric` with `bad`/`good`, empty path parts, wildcards in `loadtest.group.name`, non-integer millisecond thresholds (for example `1.0005 s`).
+- **Known upstream divergences**:
   - `count` and `rate` over a metric (`loadtest.request.duration` / `loadtest.group.duration`) are refused per upstream reach tables.
   - Duration units `ns`, `us`, `min`, `h` are refused per upstream Units table (`opennfr#74`).
+  - `allRequests.count` and `failedRequests.count` accept whole 64-bit `Long` values here (upstream `v0.8.0` specifies `Int`).
+  - The YAML decoder checks `apiVersion`, `kind`, `spec.requirements.nonEmpty`, and decoded field types; it does not enforce `metadata.name`, `minItems` on `criteria`/`guards`, the requirement `name` regex, or reject unknown fields.
 
 ## Legacy NFR-YAML Assertions (Deprecated since `1.18.0`)
 

@@ -111,13 +111,13 @@ Infinite feeder emitting formatted current date/time strings.
 
 ### `SeparatedValuesFeeder`
 
-Splits delimited strings, string sequences, or map values into `IndexedSeq[Record[String]]` (or `Iterator<Map<String, Object>>` in Java/Kotlin), trimming each split token. Throws `IllegalArgumentException` if no records are produced.
+Splits delimited strings, string sequences, or map values, trimming each split token. In Scala, `apply(...)` returns `IndexedSeq[Record[String]]`, while `csv` / `ssv` / `tsv` return `FeederBuilderBase[String]`; in Java/Kotlin, all methods return `Iterator<Map<String, Object>>`. Throws `IllegalArgumentException` if no records are produced (note that `"".split(separator)` yields a single empty-string element, while separator-only strings produce no records and throw).
 
 | Source | Scala (`SeparatedValuesFeeder.*`) | Java / Kotlin (`Feeders.SeparatedValuesFeeder.*`) |
 |---|---|---|
 | `String` | `apply(paramName, source, separator)` / `csv` / `ssv` / `tsv` | `apply(paramName, source, separator)` / `csv` / `ssv` / `tsv` |
 | `Seq[String]` / `List<String>` | `apply(paramName, source, separator)` / `csv` / `ssv` / `tsv` | `apply(paramName, source, separator)` / `csv` / `ssv` / `tsv` |
-| `Seq[Map[String, Any]]` / `List<Map<String, Object>>` | `apply(paramPrefix: Option[String], source, separator)` / `csv` / `ssv` / `tsv` | `apply(Optional<String> paramPrefix, source, separator)` / `csv` / `ssv` / `tsv` |
+| `Seq[Map[String, Any]]` / `List<Map<String, Object>>` | `apply(paramPrefix: Option[String], source, separator)` / `csv` / `ssv` / `tsv` (`paramPrefix` defaults to `None` on `csv`/`ssv`/`tsv` only) | `apply(Optional<String> paramPrefix, source, separator)` / `csv` / `ssv` / `tsv` |
 
 When `paramPrefix` is `Some(pfx)` (or `Optional.of(pfx)`), emitted keys are `s"${pfx}_$k"`; otherwise original map keys are kept.
 
@@ -133,7 +133,7 @@ Reads secrets from HashiCorp Vault v1 KV API (`/v1/auth/approle/login` and `/v1/
 |---|---|---|
 | `apply` | `(vaultUrl, secretPath, roleId, secretId, keys: List[String], timeoutInSeconds: Long = 5)` | `IndexedSeq[Record[String]]` |
 | `withToken` | `(vaultUrl, secretPath, vaultToken, keys: List[String], timeoutInSeconds: Long = 5)` | `IndexedSeq[Record[String]]` |
-| `fromPaths` | `(vaultUrl, roleId, secretId, paths: List[(String, List[String])], onDuplicate: DuplicateKeyStrategy = FailOnDuplicate, timeoutInSeconds: Long = 5)` | `IndexedSeq[Record[String]]` |
+| `fromPaths` | Overloads: `(vaultUrl, roleId, secretId, paths, timeoutInSeconds = 5)`, `(vaultUrl, roleId, secretId, paths, onDuplicate)`, `(vaultUrl, roleId, secretId, paths, onDuplicate, timeoutInSeconds)` | `IndexedSeq[Record[String]]` |
 
 `DuplicateKeyStrategy` values: `DuplicateKeyStrategy.FailOnDuplicate`, `DuplicateKeyStrategy.LastWins`, `DuplicateKeyStrategy.FirstWins`.
 
@@ -160,8 +160,8 @@ Strategy constants in `Feeders`: `Feeders.FAIL_ON_DUPLICATE`, `Feeders.LAST_WINS
 |---|---|---|
 | `HttpJsonFeeder(url, keys, headers = Seq.empty)` | `(url: String, keys: List[String], headers: Seq[String] = Seq.empty): IndexedSeq[Record[String]]` | Issues HTTP GET to `url`, parses top-level JSON fields matching `keys`, converts non-strings via `.toString` (`null` becomes `"null"`) |
 
-`headers` takes alternating `name, value` strings. A response outside 2xx stops the feeder with `HttpClientException`; its message holds the full URL and up to 500 characters of the body, so pass secrets in headers, not in the URL. If none of `keys` is found in the JSON, the record is empty and a warning is logged.
+`headers` takes alternating `name, value` strings. A response outside 2xx stops the feeder with `HttpClientException`; its message holds the full URL and up to 500 characters of the body, so pass secrets in headers, not in the URL. If `keys` is non-empty and none of them is found in the JSON, the record is empty and a warning is logged.
 
 ## Deprecated Feeders (`Random*Feeder` and `RegexFeeder`)
 
-All `Random*Feeder` objects and `RegexFeeder` in `org.galaxio.gatling.feeders` (and their corresponding static methods in `org.galaxio.gatling.javaapi.Feeders`) are deprecated in favor of `Faker.*` with `GeneratedFeeder`. See the [Deprecations Reference](deprecations.md) for the complete symbol-to-replacement mapping.
+All Scala `Random*Feeder` objects and `RegexFeeder` in `org.galaxio.gatling.feeders`, and their corresponding static methods in `org.galaxio.gatling.javaapi.Feeders` (except Java `Feeders.RandomDateRangeFeeder`), are deprecated in favor of `Faker.*` with `GeneratedFeeder`. See the [Deprecations Reference](deprecations.md) for the complete symbol-to-replacement mapping.

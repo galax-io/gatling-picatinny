@@ -27,7 +27,7 @@ This reference documents `Generator[A]`, `Faker.*`, `FakerData`, model types, `F
 | `Generator.mapOf` | `mapOf[K, V](entries: (Generator[K], Generator[V])*): Generator[Map[K, V]]` | Samples key-value generator pairs into a `Map` |
 | `Generator.tupleOf` | `tupleOf[A, B](ga, gb)` / `tupleOf[A, B, C](ga, gb, gc)` | Samples 2 or 3 independent generators into a tuple |
 
-In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` also expose `.mapN(f)`.
+In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` also expose `.mapN(f)` when `org.galaxio.gatling.feeders.faker.Faker._` (or `Faker.GeneratorTuple4Ops`) is imported.
 
 ## Model Types (`org.galaxio.gatling.feeders.faker`)
 
@@ -58,7 +58,7 @@ In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` al
 | `Faker.number.int(min, max)` | `Generator[Int]` | Inclusive `[min, max]` |
 | `Faker.number.long(min, max)` | `Generator[Long]` | Inclusive `[min, max]` |
 | `Faker.number.double(min, max)` | `Generator[Double]` | Half-open `[min, max)` (per `ThreadLocalRandom` contract); returns `min` when `min == max` |
-| `Faker.number.float(min, max)` | `Generator[Float]` | Half-open `[min, max)` (returns `min` when `min == max`) |
+| `Faker.number.float(min, max)` | `Generator[Float]` | Mapped from `double(min.toDouble, max.toDouble).map(_.toFloat)` (returns `min` when `min == max`; IEEE 754 rounding can yield `max` when `min < max`) |
 | `Faker.number.byte(min = Byte.MinValue, max = Byte.MaxValue)` | `Generator[Byte]` | Inclusive `[min, max]` |
 | `Faker.number.short(min = Short.MinValue, max = Short.MaxValue)` | `Generator[Short]` | Inclusive `[min, max]` |
 | `Faker.number.char(min = 'A', max = 'z')` | `Generator[Char]` | Inclusive `[min, max]` |
@@ -104,8 +104,8 @@ In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` al
 | `Faker.date.offset(from: LocalDate, minDays, maxDays)` | `Generator[LocalDate]` | Inclusive `[minDays, maxDays]` |
 | `Faker.date.offset(from: LocalDateTime, minOffset, maxOffset, unit = ChronoUnit.DAYS)` | `Generator[LocalDateTime]` | Inclusive `[minOffset, maxOffset]` in `unit` |
 | `Faker.date.range(from, to, minLengthDays = 0, maxLengthDays = 30)` | `Generator[(LocalDate, LocalDate)]` | Pair `(start, end)` within `[from, to]` |
-| `Faker.date.formatDate(gen, pattern)` | `Generator[String]` | Formats `Generator[LocalDate]` with `DateTimeFormatter.ofPattern` |
-| `Faker.date.formatDateTime(gen, pattern)` | `Generator[String]` | Formats `Generator[LocalDateTime]` with `DateTimeFormatter.ofPattern` |
+| `Faker.date.formatDate(localDate, pattern)` | `Generator[String]` | Formats `Generator[LocalDate]` with `DateTimeFormatter.ofPattern` |
+| `Faker.date.formatDateTime(localDateTime, pattern)` | `Generator[String]` | Formats `Generator[LocalDateTime]` with `DateTimeFormatter.ofPattern` |
 
 ### `Faker.finance` and `Faker.commerce`
 
@@ -147,7 +147,7 @@ In Scala, 4-tuples `(Generator[A], Generator[B], Generator[C], Generator[D])` al
 | `Faker.es` | `nif()` | 8 digits + mod-23 check letter |
 | `Faker.it` | `codiceFiscale()` | Valid 16-char Italian Codice Fiscale via `it.kamaladafrica:codice-fiscale` using real city registry |
 | `Faker.de` | `steueridentifikationsnummer()` | 11-digit structural TIN (first digit `1..9`) |
-| `Faker.us` | `ssn(formatted = true)` | `XXX-XX-XXXX` (excludes area `000`, `666`, `900-999`) |
+| `Faker.us` | `ssn(formatted = true)` | `XXX-XX-XXXX` (or `XXXXXXXXX` when `formatted = false`); excludes area `000`, `666`, `900-999`, group `00`, and serial `0000` |
 | `Faker.gb` | `nino()` | `AB123456C` (excludes disallowed prefixes and invalid letters) |
 | `Faker.fr` | `nir()` | 15-digit NIR with `97 - (first13 % 97)` key |
 | `Faker.vehicle` | `vin()` | 17-char ISO 3779 VIN (no `I`, `O`, `Q`) with mod-11 position-9 check digit via `vin-utils` |
@@ -190,8 +190,9 @@ All `Faker` generators are thread-safe and can be shared across all Gatling virt
 
 | Generator family | Underlying RNG / State |
 |---|---|
-| `number.*`, `br.*`, `ar.dni`, `es.nif`, `us.ssn`, `gb.nino`, `fr.nir`, `de.*`, `oneOf`, `lorem.words`, `internet.ipv6` | `java.util.concurrent.ThreadLocalRandom` |
-| `string.*` (except `matching`), `internet.email`, `internet.password`, `phone.*`, `finance.pan`, `passport.ru`, `ru.ogrn`, `ru.ogrnip` | Shared `scala.util.Random` |
+| `number.*`, `br.*`, `ar.dni`, `es.nif`, `us.ssn`, `gb.nino`, `fr.nir`, `de.*`, `ru.inn.*`, `ru.kpp`, `ru.snils`, `oneOf`, `lorem.words`, `internet.ipv6` | `java.util.concurrent.ThreadLocalRandom` |
+| `string.*` (except `matching` and `lengthBetween`), `internet.password`, `phone.*`, `finance.pan` (without `bins`) | Shared `scala.util.Random` |
+| `string.lengthBetween`, `internet.email`, `finance.pan` (with `bins`), `passport.ru`, `ru.ogrn`, `ru.ogrnip` | Combination of `ThreadLocalRandom` and shared `scala.util.Random` |
 | `string.matching` | `ThreadLocal` `com.mifmif.common.regex.Generex` |
 | `uuid.*` | `java.util.UUID.randomUUID()` |
-| `pl.pesel`, `finance.iban` | Third-party library `java.util.Random` instances |
+| `pl.pesel`, `finance.iban` | Third-party library RNGs (`finance.iban` non-IBAN fallback uses shared `scala.util.Random`) |

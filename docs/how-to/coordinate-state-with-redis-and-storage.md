@@ -28,7 +28,7 @@ val scn = scenario("Redis workflow")
   .exec(redisPool.GET("session:#{userId}").saveAs("cachedToken").requestName("redis-get-token"))
 ```
 
-In Scala, prefer `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` / `RedisCommand.Sets.SAdd` / `RedisCommand.Sets.SRem` over `redisPool.DEL` / `SADD` / `SREM` when you need `.saveAs(...)` or `.requestName(...)`.
+In Scala, prefer `GenericRedisActionBuilder` with `RedisCommand.Keys.Del` / `RedisCommand.Sets.SAdd` / `RedisCommand.Sets.SRem` over `redisPool.DEL` / `SADD` / `SREM` (deprecated since `1.32.0`), which also lack `.saveAs(...)` and `.requestName(...)`.
 
 ## Persist Session Records Across Gatling Runs (Scala-only)
 

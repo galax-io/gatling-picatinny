@@ -69,15 +69,15 @@ Deprecated (`since = "1.32.0"`):
 |---|---|---|
 | `randomString(alphabet)(length)` / Java `randomString(alphabet, n)` | `Faker.string.fromAlphabet(alphabet, length)` / `FakerApi.fromAlphabet(alphabet, n)` | Same alphabet/length validation |
 | `randomUUID` / Java `randomUUID()` | `Faker.uuid.string` / `FakerApi.uuidString()` | Canonical lowercase UUID string |
-| `randomValue[T]()` / Java `randomDigit()` | `Faker.number.int` / `long` / `float` / `double` (`FakerApi.intBetween`, `longBetween`, `floatBetween`, `doubleBetween`) | Full range for `Int`/`Long`; `[0, 1)` for `Float`/`Double` |
+| `randomValue[T]()` / Java `randomDigit()` (`int` only) | `Faker.number.int` / `long` / `float` / `double` (`FakerApi.intBetween`, `longBetween`, `floatBetween`, `doubleBetween`) | Full range for `Int`/`Long`; `[0, 1)` for `Float`/`Double` |
 | `randomValue[T](max)` / Java `randomDigit(max)` | `Faker.number.int(0, max - 1)` / `long(0L, max - 1)` / `float(0f, max)` / `double(0.0, max)` | Upper bound of `randomValue` / `randomDigit` is exclusive; `Faker.number.int`/`long` are inclusive |
 | `randomValue[T](min, max)` / Java `randomDigit(min, max)` | `Faker.number.int(min, max - 1)` / `long(min, max - 1)` / `float(min, max)` / `double(min, max)` | Use `int(min, min)` when `min == max` |
 | `randomPAN(bins*)` / Java `randomPAN(List)` | `Faker.finance.pan(bins*)` / `FakerApi.pan(bins)` | Wrap in `GeneratedFeeder` for feeders |
 | `randomOGRN()`, `randomPSRNSP()`, `randomKPP()`, `randomNatITN()`, `randomJurITN()`, `randomSNILS()`, `randomRusPassport()` | `Faker.ru.ogrn()`, `ogrnip()`, `kpp()`, `inn.person()`, `inn.company()`, `snils()`, `Faker.passport.ru()` (`FakerApi.*`) | Wrap in `GeneratedFeeder` for feeders |
-| `randomDate(P, N, pattern, from, unit, tz)` | `Faker.date.offset(from, -N, P - 1, unit)` + formatting (`FakerApi.dateOffset` + `formatDateTime`) | For zone-aware patterns (`z`, `XXX`, `VV`), map `.atZone(tz).format(...)` before formatting |
-| `randomDate(offset, pattern, from, unit, tz)` | `Faker.date.offset(from, 1, max(1, offset - 1), unit)` (for `offset > 0`) or `offset(from, min(-1, offset + 1), -1, unit)` (for `offset < 0`) | Followed by formatting |
+| `randomDate(P, N, pattern, from, unit, tz)` | `Faker.date.offset(from, -N, P - 1, unit)` + formatting (`FakerApi.dateOffset` + `formatDateTime`) | For zone-aware patterns (`z`, `XXX`, `VV`), map `.atZone(tz).format(DateTimeFormatter.ofPattern(pattern))` instead of `formatDateTime` |
+| `randomDate(offset, pattern, from, unit, tz)` / Java `randomDate(offset, ...)` | `Faker.date.offset(from, 1, max(1, offset - 1), unit)` (for `offset > 0`) or `offset(from, min(-1, offset + 1), -1, unit)` (for `offset < 0`) | Followed by formatting |
 
-Note: `CurrentDateFeeder`, `SequentialFeeder`, `CustomFeeder`, `VaultFeeder`, `EnvFeeder`, `HttpJsonFeeder`, `SeparatedValuesFeeder`, `RandomDataGenerators.digitString`, `hexString`, `alphanumericString`, `lettersString` (Java `randomOnlyLettersString`), `cyrillicString` (Java `randomCyrillicString`), and `currentDate` are not `@deprecated`.
+Note: `CurrentDateFeeder`, `SequentialFeeder`, `CustomFeeder`, `VaultFeeder`, `EnvFeeder`, `HttpJsonFeeder`, `SeparatedValuesFeeder`, `RandomDataGenerators.digitString`, `hexString`, `alphanumericString` (validates `length > 0`, throwing `IllegalArgumentException` otherwise), `lettersString` (Java `randomOnlyLettersString`), `cyrillicString` (Java `randomCyrillicString`), and `currentDate` are not `@deprecated`.
 
 ## Planned for 2.0.0 (Not Compiler-Deprecated in 1.x)
 

@@ -18,7 +18,7 @@ This reference documents Picatinny's JWT generator builder, claims DSL, PEM key 
 
 Supported algorithms are resolved via `pdi.jwt.JwtAlgorithm.fromString` (case-insensitive). Mismatched key/algorithm pairs (for example `HS256` with a `PrivateKey`, or `RS256` with a string secret) throw `IllegalArgumentException`.
 
-`SigningKey.toString` redacts key material as `StringSecret(******)` and `AsymmetricKey(******)`.
+`SigningKey` (`StringSecret` / `AsymmetricKey`) and `JwtGeneratorBuilder.signingKey` are public; `.value` exposes the raw secret or `PrivateKey`, while `toString` redacts key material as `StringSecret(******)` and `AsymmetricKey(******)`.
 
 ## `JwtGeneratorBuilder` Methods
 
@@ -52,18 +52,20 @@ Construct via `ClaimsBuilder()` in Scala or `Jwt.claims()` in Java/Kotlin.
 
 | Scala | Java / Kotlin | Resulting JSON type |
 |---|---|---|
-| Un-chained or `.autoDetect` | `.autoDetect()` | Inferred from runtime type (`Int`/`Long`/`Short`/`Byte`/`BigInt` → number, `Double`/`Float`/`BigDecimal` → number, `Boolean` → boolean, `Map` → object, `Iterable` → array, `null`/`None` → `null`, `String` → string) |
+| Un-chained or `.autoDetect` | `.autoDetect()` | Inferred from runtime type (`Int`/`Long`/`Short`/`Byte`/`BigInt`/`java.math.BigInteger` → integer, `Double`/`Float`/`BigDecimal`/`java.math.BigDecimal` → decimal/number, `Boolean` → boolean, `Map` → object, `Iterable` → array, `Some(v)` → unwrapped, `org.json4s.JValue` → passed through, `null`/`None` → `null`, `String` or any other object → string via `toString`) |
 | `.as[String]` / `.asString` | `.asString()` | JSON string |
 | `.as[Long]` / `.as[Int]` / `.asLong` | `.asLong()` | JSON integer (coerces numeric strings; fails on overflow or non-numeric) |
 | `.as[Double]` / `.asDouble` | `.asDouble()` | JSON number |
 | `.as[Boolean]` / `.asBoolean` | `.asBoolean()` | JSON boolean |
 | `.as[org.json4s.JValue]` / `.asJson` | `.asJson()` | Parsed JSON value (object, array, primitive) |
 
+`null` and `None` always produce JSON `null`, even when a forced coercion (`.asString`, `.asLong`, `.asDouble`, `.asBoolean`, `.asJson`) is selected.
+
 ## Session Helpers
 
 | Language | Method | Behavior |
 |---|---|---|
-| Scala | `session.setJwt(generator, tokenName)` | Generates token and stores under `tokenName`; throws `IllegalStateException` on EL failure |
+| Scala | `session.setJwt(generator, tokenName)` | Generates token and stores under `tokenName`; throws `IllegalStateException` on any validation failure (such as EL resolution, claim coercion, or JSON parsing). When both a payload and claims are set and the resolved payload is not valid JSON, the JSON parser's exception is thrown instead |
 | Scala | `session.setJwtAsBearer(generator, tokenName = "Authorization")` | Stores `"Bearer <token>"` under `tokenName` |
 | Java / Kotlin | `Jwt.setJwt(generator, tokenName)` | Returns `Function<Session, Session>` for `.exec(...)` |
 | Java / Kotlin | `Jwt.setJwtAsBearer(generator)` | Stores `"Bearer <token>"` under `"Authorization"` |
