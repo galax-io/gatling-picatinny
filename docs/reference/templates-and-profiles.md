@@ -79,14 +79,14 @@ Mix `org.galaxio.gatling.templates.Templates` into a scenario or simulation clas
 
 | Language | Entry point | Types |
 |---|---|---|
-| Scala | `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml(path)` | Returns `Yaml` with `.selectProfile(name): OneProfile` and `.toRandomScenario: ScenarioBuilder` |
-| Java / Kotlin | `org.galaxio.gatling.javaapi.profile.ProfileBuilderNew.buildFromYaml(path)` | Returns `YamlBuilder` with `.selectProfile(name): OneProfileBuilder` and `.toRandomScenario(): ScenarioBuilder` |
+| Scala | `org.galaxio.gatling.profile.ProfileBuilderNew.buildFromYaml(path)` | Returns `Yaml` with `.selectProfile(name): OneProfile`, where `OneProfile` exposes `.toRandomScenario: ScenarioBuilder` |
+| Java / Kotlin | `org.galaxio.gatling.javaapi.profile.ProfileBuilderNew.buildFromYaml(path)` | Returns `YamlBuilder` with `.selectProfile(name): OneProfileBuilder`, where `OneProfileBuilder` exposes `.toRandomScenario(): ScenarioBuilder` |
 
 #### Path and Header Validation
 
 - `path` is resolved relative to `user.dir`. Absolute paths and paths escaping `user.dir` via `..` are rejected with `ProfileBuilderException` wrapping `SecurityException`.
-- Missing files or invalid YAML/schema throw `ProfileBuilderException`.
-- Each header line in `params.headers` must match `Name: Value`; malformed headers throw `ProfileBuilderException`.
+- Missing files or invalid YAML/schema throw `ProfileBuilderException` (extends `Throwable` directly, not `Exception`).
+- Each header line in `params.headers` must match `Name: Value`; malformed headers throw `ProfileBuilderException` lazily when building the request or scenario (`toRequest`, `toExec`, `toTuple`, or `toRandomScenario`), not during `buildFromYaml`.
 
 #### v2 Schema (`Yaml`)
 
@@ -105,9 +105,9 @@ Mix `org.galaxio.gatling.templates.Templates` into a scenario or simulation clas
 | `Request.params.headers` | No | `List[String]` | Optional list of `"Name: Value"` lines |
 | `Request.params.body` | No | `String` | Optional request body (defaults to `""`) |
 
-### v1 Legacy Profile (`ProfileBuilder`, Scala-only)
+### v1 Legacy Profile (`ProfileBuilder`, Scala-only, deprecated since `1.32.0`)
 
-Package: `org.galaxio.gatling.profile._` and `org.galaxio.gatling.profile.http._` (requires `import pureconfig.generic.auto._`).
+`ProfileBuilder`, `buildHttpProfileFromYaml`, and `buildHttpProfileFromConf` are deprecated since `1.32.0` in favor of `ProfileBuilderNew`. Package: `org.galaxio.gatling.profile._` and `org.galaxio.gatling.profile.http._` (custom `ProfileConfig` subtypes require `import pureconfig.generic.auto._`).
 
 | Symbol | Role |
 |---|---|

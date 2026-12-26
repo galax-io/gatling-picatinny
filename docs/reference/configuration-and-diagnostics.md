@@ -101,7 +101,7 @@ Passing a `null` path throws `NullPointerException`. Default-value overloads are
 
 ## Secret Masking
 
-Secret masking applies to `SimulationConfig` reads, nested `Config` blocks (printed leaf-by-leaf), `StartupBanner` `baseUrl` userinfo (`user:password@`), and `Diagnostics` `-Dkey=value` / `-Dkey:value` JVM arguments.
+Secret masking applies to `SimulationConfig` reads, nested `Config` blocks (printed leaf-by-leaf), `StartupBanner` `baseUrl` userinfo (`user:<password>@`), all `Diagnostics` JVM arguments (key-value redaction for `-Dkey=value` / `-Dkey:value` and URL userinfo redaction for any argument), and the `VaultFeeder` plaintext-HTTP warning.
 
 ### Configuration Keys
 
@@ -121,7 +121,7 @@ Sensitivity is evaluated on the **last path segment** (split on `.` and `/`), sp
 | Compound terms | `apikey`, `privatekey`, `clientsecret`, `accesskey`, `secretkey` (+ user `additionalSensitiveKeys`) | Matched against contiguous suffix-anchored word runs |
 | Suffix floor | Any joined segment ending with a strong or compound term | Catches separator-less keys such as `dbpassword` or `apisecret` while keeping `secretariat` or `apiKeyboard` visible |
 
-URL credentials are masked by value, whatever the key is called: the userinfo of `scheme://user:password@host` becomes `scheme://******@host` in `SimulationConfig` reads (nested blocks included), in every `Diagnostics` JVM argument, and in the `VaultFeeder` plaintext-HTTP warning. The startup banner masks it in `baseUrl`, also in the `//user:password@host` form. `picatinny.redaction.replacement` applies to config reads and JVM arguments; the banner and the `VaultFeeder` warning always print `******`. Credentials elsewhere in a URL, such as a `?password=` query parameter, are not detected by this rule.
+URL credentials are masked by value, whatever the key is called: the userinfo of `scheme://user:<password>@host` (including passwords containing `@` or `"`, and URLs embedded inside query parameters) is replaced with `scheme://<replacement>@host` in `SimulationConfig` reads (nested blocks included) and in every `Diagnostics` JVM argument, using `picatinny.redaction.replacement` (default `******`). The startup banner masks `baseUrl` (including the `//user:<password>@host` form) and the `VaultFeeder` plaintext-HTTP warning masks `vaultUrl`, both always printing `******`. A quote closes a value when followed by `,`, `;`, `:`, `]`, `}`, or `)`. Credentials elsewhere in a URL, such as a `?password=` query parameter, are not detected by this rule.
 
 ## Startup Banner and Diagnostics (`Utility`)
 

@@ -12,7 +12,7 @@ flowchart LR
     sut["System Under Test (HTTP / WebSocket)"]
     vault["HashiCorp Vault (v1 KV)"]
     redis["Redis"]
-    jdbc["SQL Database (JDBC)"]
+    jdbc["PostgreSQL (JDBC)"]
 
     author -->|"writes Simulation, simulation.conf, YAML NFRs/profiles"| picatinny
     picatinny -->|"plugs Feeders, Actions, Assertions, Protocol into"| gatling

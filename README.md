@@ -119,7 +119,7 @@ The `examples/` directory provides Scala (`examples/scala-sbt-example`, runnable
 
 ## Development Setup
 
-The build pins **sbt `2.0.9`** in `project/build.properties`, targets Scala `2.13.18` and Java `17+`, and verifies Java `17` and `21` in CI.
+The build pins **sbt `2.0.12`** in `project/build.properties`, targets Scala `2.13.18` and Java `17+`, and verifies Java `17` and `21` in CI.
 
 > **Use `testOnly`, never `test`:** On sbt `2.x`, `test` aliases `testQuick` and can report success having run zero cached tests.
 

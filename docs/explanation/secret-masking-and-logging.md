@@ -19,11 +19,11 @@ Prior to `v1.23.0`, masking checked whether a configuration path contained a sen
 
 Picatinny's secret redaction fixes both issues with three coordinated mechanisms:
 
-1. **Leaf-by-leaf inspection:** `displayConfig(cfg)` iterates `cfg.entrySet()` so every nested leaf key is evaluated against its own full path.
+1. **Leaf-by-leaf inspection:** Nested config blocks are iterated via `entrySet()` so every nested leaf key is evaluated against its own full path.
 2. **Last-segment word splitting (`Locale.ROOT`):** The last segment (after `.` or `/`) is split on camelCase, `_`, and `-` boundaries and lowercased with `Locale.ROOT` (preventing locale-specific case bugs such as Turkish/Azeri `I` lowercasing to dotless `ı` on keys like `AUTHORIZATION` or `API_KEY`).
 3. **Three-tier matching:**
    - **Compound terms** (`apikey`, `privatekey`, `clientsecret`, `accesskey`, `secretkey`, plus user-configured `picatinny.redaction.additionalSensitiveKeys`) match contiguous suffix-anchored word runs.
    - **Strong standalone words** (`password`, `secret`, `token`, `bearer`, etc.) mask the value *unless* immediately followed by a benign structural tail (`bucket`, `size`, `count`, `limit`, `length`, `timeout`, `ttl`, `interval`, `expiry`, `rotation`, `age`). Ambiguous tails like `id` or `name` are excluded so `secret_id` stays masked.
    - **Suffix floor:** A joined segment ending in a strong or compound term (such as `dbpassword` or `accesstoken`) is still masked, ensuring no regression on separator-less names while keeping prefix compounds like `tokenBucketSize` visible.
 
-A benign key can still carry a credential inside its value, so URL userinfo (`user:password@`) is also masked in logged config values, in JVM arguments, in the `baseUrl` of the startup banner, and in the `VaultFeeder` plaintext-HTTP warning. In addition, `Utility.diagnostics()` masks sensitive `-Dkey=value` / `-Dkey:value` JVM arguments using the same config-aware masking rules, and `SigningKey.toString` renders `StringSecret(******)` / `AsymmetricKey(******)`.
+A benign key can still carry a credential inside its value, so URL userinfo (`user:<password>@`) is also masked in logged config values, in JVM arguments, in the `baseUrl` of the startup banner, and in the `VaultFeeder` plaintext-HTTP warning. In addition, `Utility.diagnostics()` masks sensitive `-Dkey=value` / `-Dkey:value` JVM arguments using the same config-aware masking rules, and `SigningKey.toString` renders `StringSecret(******)` / `AsymmetricKey(******)`.
