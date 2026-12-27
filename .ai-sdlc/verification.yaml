@@ -1,34 +1,5 @@
 image: galaxioteam/gatling-sbt-builder:17-0.11.0
 # The image has a JDK, git and sbt; the project's own sbt version is fetched by its launcher.
-install: |
-  set -e
-  # What the hooks of .githooks/ run, of the versions CI runs where it names one.
-  fetch() { curl -fsSL -o "$TMPDIR/$1" "$2" && echo "$3  $TMPDIR/$1" | sha256sum -c -; }
-  case "$(uname -m)" in
-    x86_64)
-      goarch=amd64 hookarch=x86_64
-      lefthook=bea48e8c288466c8cd8a4dfbda120ccbab011c69d1b567f799f9f439f1df62f8
-      shfmt=76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf
-      ruff=94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3
-      ;;
-    aarch64)
-      goarch=arm64 hookarch=arm64
-      lefthook=d36fc356dc23507eff3f414906fa14a6a2c4a5a869ca2db971fcdf6d40150a20
-      shfmt=5f2db09dae91fca848f7adbdd014632e921a383863a2ad7e0450ad3aba0c6489
-      ruff=d4eea36ee6228f6c6bbcf0aea4ebf66fe0e595eedc6cffe628d7b8ba3623390f
-      ;;
-    *) echo "no tools for $(uname -m)" >&2; exit 1 ;;
-  esac
-  mkdir -p "$HOME/.local/bin"
-  fetch lefthook "https://github.com/evilmartians/lefthook/releases/download/v2.3.3/lefthook_2.3.3_Linux_$hookarch.gz" "$lefthook"
-  fetch shfmt "https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_$goarch" "$shfmt"
-  fetch ktlint "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint" a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75
-  fetch ruff "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-$(uname -m)-unknown-linux-gnu.tar.gz" "$ruff"
-  gunzip <"$TMPDIR/lefthook" >"$HOME/.local/bin/lefthook"
-  cp "$TMPDIR/shfmt" "$HOME/.local/bin/shfmt"
-  cp "$TMPDIR/ktlint" "$HOME/.local/bin/ktlint"
-  tar -xzf "$TMPDIR/ruff" -C "$HOME/.local/bin" --strip-components=1
-  chmod 0755 "$HOME/.local/bin/lefthook" "$HOME/.local/bin/shfmt" "$HOME/.local/bin/ktlint"
-  sbt -batch update Test/compile
+install: sbt -batch update Test/compile
 verification:
   test: sbt -batch compile 'Test/testOnly'
