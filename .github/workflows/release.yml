@@ -49,8 +49,8 @@ jobs:
       - uses: ./.github/actions/sbt-setup
 
       - name: Compile & test
-        # Integration tests (integration/testOnly) and template tests run in ci.yml on PRs
-        # before merge — no need to re-run with Docker/external services during release.
+        # Integration tests (integration/testOnly) run in ci.yml on PRs before merge, and the check in
+        # demo-repository on every commit of main — no need to re-run with Docker/external services during release.
         # `testOnly`, not `test`: release publishes from sbt 1 today (spec 012, FR-017), but on
         # sbt 2 `test` is `testQuick` and would turn this pre-publish gate into a no-op the moment
         # the default pin moves.

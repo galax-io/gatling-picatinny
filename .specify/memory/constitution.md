@@ -92,8 +92,10 @@ change:
    validates the RESPONSES (the feeder value + JWT round-trip). Assert on RESPONSE handling
    (`check`), NOT on what the mock received (`verify`) and NOT by re-decoding the request —
    that would be mock-testing-mock (forbidden); the JWT's crypto correctness is unit-tested in
-   `JwtSpec`. WireMock lives ONLY in the overlay's test scope (injected by the template-tests
-   script), never in the library. The library stays `Provided`/non-runnable (no `GatlingPlugin`).
+   `JwtSpec`. WireMock lives ONLY in the overlay's test scope, never in the library. The library
+   stays `Provided`/non-runnable (no `GatlingPlugin`). The Scala overlay runs here on sbt 2; the
+   Scala (sbt 1), Java and Kotlin overlays run in `demo-repository`, on a build of the commit, on
+   a pull request that touches the build or the code and on every commit of `main`.
 5. **Compile guard** (`Test`): compile-only specs locking public DSL signatures.
 6. **Facade delegation** (`Test`, JUnit 5): facade output == Scala-core output; no
    facade-only logic.
@@ -153,7 +155,10 @@ Rules that MUST be followed without exception:
   the full gate suite MUST be green on both supported majors.
 - New or changed examples in `examples/` MUST compile against the published artifact
   version, not a local snapshot, before release. The Scala/sbt overlay MUST additionally build and
-  run its e2e scenario under both supported sbt majors.
+  run its e2e scenario under both supported sbt majors: sbt 2 in this repository, sbt 1 in
+  `demo-repository`.
+- Before tagging, the check of the commit in `demo-repository` MUST be green: its simulations and the
+  Scala, Java and Kotlin examples run there on a build of this commit that is published nowhere.
 
 Rationale: Maven Central is immutable; a wrong release cannot be taken back.
 
@@ -183,4 +188,4 @@ resolves and runs on.
 - A violation of a principle requires explicit justification in the plan's Complexity Tracking
   table.
 
-**Version**: 2.1.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-25
+**Version**: 2.2.0 | **Ratified**: 2026-06-20 | **Last Amended**: 2026-12-27

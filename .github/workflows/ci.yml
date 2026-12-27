@@ -23,12 +23,6 @@ env:
   JVM_OPTS: -Xms2G -Xmx2G -Xss4M -XX:+UseG1GC
   FORCE_COLOR: "1"
   TERM: xterm-256color
-  # v0.16.0 is the first tag whose scala-sbt template defaults are sbt-2 compatible:
-  # SbtGatlingVersion 4.18.3 -> 4.19.1 (4.18.3 publishes no _sbt2_3 artifact). The rendered project
-  # still pins an sbt 1 launcher; the `--set` overrides in scripts/test-scala-sbt-template.sh are
-  # kept as belt-and-braces against a future default drift.
-  TEMPLATES_GATLING_VERSION: v0.16.0
-  GALAXIO_CLI_VERSION: v0.21.0
 
 jobs:
   changes:
@@ -221,41 +215,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish-local:
-    name: Publish Local
-    needs: [changes]
-    if: needs.changes.outputs.runtime == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/sbt-setup
-      - name: Publish local Picatinny artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          sbt 'set ThisBuild / version := "0.0.0-ci-local"' \
-              'set ThisBuild / publishM2Configuration := publishM2Configuration.value.withOverwrite(true)' \
-              publishLocal publishM2
-
-          OUT="${GITHUB_WORKSPACE}/ci-artifacts"
-          mkdir -p "${OUT}/ivy" "${OUT}/m2"
-          cp -r "$HOME/.ivy2/local/org.galaxio" "${OUT}/ivy/"
-          cp -r "$HOME/.m2/repository/org/galaxio" "${OUT}/m2/"
-          echo "Staged $(find "${OUT}" -type f | wc -l) files to ${OUT}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: picatinny-local
-          path: ${{ github.workspace }}/ci-artifacts/
-          retention-days: 1
-          if-no-files-found: error
-
   # The checked-in Scala/sbt overlay is the consumer-facing starting point and the e2e layer; it is
-  # built nowhere else (template-tests renders the external template instead). Moved here from the
-  # deleted sbt2-compat.yml. The overlay keeps its own sbt 1 pin for users, so it runs on the root
-  # pin explicitly, against an artifact the same sbt 2 build just published.
+  # built here on sbt 2 only: demo-repository runs its simulations on sbt 1, in a new project. The
+  # overlay keeps its own sbt 1 pin for users, so it runs on the root pin explicitly, against an
+  # artifact the same sbt 2 build just published.
   example-overlay:
     name: Example overlay (Scala sbt)
     needs: [changes]
@@ -300,156 +263,20 @@ jobs:
             exit 1
           fi
 
-  template-tests:
-    name: Template / ${{ matrix.template }} (Java ${{ matrix.java-version }})
-    needs: [changes, publish-local]
-    if: needs.changes.outputs.runtime == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        java-version: ['21']
-        template: [java-maven, kotlin-gradle, scala-sbt]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/sbt-setup
-        with:
-          java-version: ${{ matrix.java-version }}
-
-      - name: Setup Gradle
-        if: matrix.template == 'kotlin-gradle'
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          gradle-version: '8.6'
-
-      - name: Setup Go for galaxio CLI
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: stable
-          cache: false
-
-      - name: Install galaxio CLI
-        run: go install "github.com/galax-io/galaxio-cli/cmd/galaxio@${GALAXIO_CLI_VERSION}"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.9"
-          enable-cache: false
-
-      - name: Cache Maven repository
-        if: matrix.template == 'java-maven'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository
-          key: m2-${{ runner.os }}-${{ hashFiles('project/Dependencies.scala') }}
-          restore-keys: m2-${{ runner.os }}-
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: picatinny-local
-          path: ${{ github.workspace }}/ci-artifacts/
-
-      - name: Restore local artifacts
-        shell: bash
-        run: |
-          set -euo pipefail
-          OUT="${GITHUB_WORKSPACE}/ci-artifacts"
-          mkdir -p "$HOME/.ivy2/local" "$HOME/.cache/coursier/v1/local" "$HOME/.m2/repository/org"
-          cp -r "${OUT}/ivy/org.galaxio" "$HOME/.ivy2/local/"
-          cp -r "${OUT}/ivy/org.galaxio" "$HOME/.cache/coursier/v1/local/"
-          cp -r "${OUT}/m2/galaxio" "$HOME/.m2/repository/org/"
-
-      - name: Java Maven Gatling project from template main
-        if: matrix.template == 'java-maven'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          work_dir="$(mktemp -d)"
-          trap 'rm -rf "$work_dir"' EXIT
-
-          templates_dir="$work_dir/templates-gatling"
-          registry_dir="$work_dir/registry"
-          project_dir="$work_dir/java-maven-example"
-
-          git clone --depth 1 --branch "${TEMPLATES_GATLING_VERSION}" https://github.com/galax-io/templates-gatling.git "$templates_dir"
-
-          mkdir -p "$registry_dir"
-          cat > "$registry_dir/galaxio-registry.yaml" <<YAML
-          apiVersion: galaxio.io/v1
-          kind: TemplateRegistry
-          packs:
-            - name: gatling
-              source: local:$templates_dir
-              description: Gatling performance testing templates from main
-          YAML
-
-          galaxio template init gatling/java-maven \
-            --registry "local:$registry_dir" \
-            --destination "$project_dir" \
-            --set Name=java-maven-example \
-            --set NameWord=picatinny \
-            --set Package=org.galaxio.performance \
-            --set PackagePath=org/galaxio/performance \
-            --set GatlingPicatinnyVersion=0.0.0-ci-local \
-            --set BaseUrl=http://localhost \
-            --set BaseAuthUrl=http://localhost/auth \
-            --set WsBaseUrl=ws://localhost/ws \
-            --set Intensity="60 rpm" \
-            --set StagesNumber=2 \
-            --set RampDuration="1 second" \
-            --set StageDuration="1 second" \
-            --set TestDuration="5 seconds" \
-            --set StartupBannerEnabled=true \
-            --set DiagnosticsEnabled=true
-
-          rm -rf "$project_dir/src/test/java/org/galaxio/performance/picatinny"
-          cp -R examples/java-maven-example/src/test/java/org/galaxio/performance/picatinny \
-            "$project_dir/src/test/java/org/galaxio/performance/picatinny"
-          # Keep the template's rendered config resources (logback.xml quiets
-          # debug, gatling.conf, simulation.conf via --set). Inject only the
-          # data resources the overlay sims read by classpath path.
-          cp -R examples/java-maven-example/src/test/resources/jwtTemplates \
-            "$project_dir/src/test/resources/jwtTemplates"
-          cp -R examples/java-maven-example/src/test/resources/phoneTemplates \
-            "$project_dir/src/test/resources/phoneTemplates"
-
-          uv run --no-project python -I scripts/inject-wiremock-pom.py "$project_dir"
-
-          run_maven() {
-            local attempt=1
-            local max_attempts=3
-            while true; do
-              if mvn -B -f "$project_dir/pom.xml" "$@"; then
-                return 0
-              fi
-              if [[ "$attempt" -ge "$max_attempts" ]]; then
-                return 1
-              fi
-              attempt=$((attempt + 1))
-              sleep 5
-            done
-          }
-
-          run_maven clean test-compile
-          run_maven gatling:test
-
-      - name: Kotlin Gradle Gatling project from template main
-        if: matrix.template == 'kotlin-gradle'
-        run: scripts/test-kotlin-gradle-template.sh
-
-      - name: Scala sbt Gatling project from template main
-        if: matrix.template == 'scala-sbt'
-        run: scripts/test-scala-sbt-template.sh
-
-      - name: Remove local artifact from M2 before cache save
-        if: always() && matrix.template == 'java-maven'
-        run: rm -rf ~/.m2/repository/org/galaxio
+  # The Scala (sbt 1), Java and Kotlin examples alone, in demo-repository, on a build of the merge result of a pull request
+  # into main. The simulations of the protocols wait for the merge (BCKLG-1657).
+  examples:
+    name: Examples in demo-repository
+    needs: [changes]
+    if: >-
+      github.event_name == 'pull_request' && !startsWith(github.base_ref, 'release/')
+      && needs.changes.outputs.runtime == 'true'
+    permissions:
+      contents: read
+    uses: galax-io/demo-repository/.github/workflows/candidate.yml@main
+    with:
+      commit: ${{ github.sha }}
+      examples-only: true
 
   # Every simulation of demo-repository, and the Scala (sbt 1), Java and Kotlin examples in new projects of the released
   # templates, on a build of this commit that is published nowhere (BCKLG-1657). It needs no other job and is never
