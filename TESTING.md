@@ -80,9 +80,9 @@ unit-tested, real external systems use Testcontainers).
   `startTransaction`/`endTransaction` grouping, `IntensityConverter` (`.rpm`) for the injection
   rate. Run by the overlay's NATIVE Gatling task — `sbt 'Gatling/testOnly *'` / `mvn gatling:test` /
   `gradle gatlingRun` — in two places. The `Example overlay` job of `ci.yml` runs the Scala overlay
-  on sbt 2, on every pull request that touches the build or the code. The `candidate` job calls
-  `demo-repository`, which puts the Scala (sbt 1), Java and Kotlin overlays into new projects of the
-  released templates, on a build of the commit that is published nowhere. WireMock is
+  on sbt 2, on every pull request that touches the build or the code. The jobs `examples` and
+  `candidate` call `demo-repository`, which puts the Scala (sbt 1), Java and Kotlin overlays into new
+  projects of the released templates, on a build of the commit that is published nowhere. WireMock is
   overlay-test-scope only (declared by the Scala overlay, added by `demo-repository` to a new
   project); never in the library.
 - **Assert**: Gatling **`check`** on the RESPONSES — `status.is(200)`, `jsonPath("$.ts").is("#{ts}")`
@@ -95,12 +95,12 @@ unit-tested, real external systems use Testcontainers).
   `check`s the echoed value against that feeder's **expected pattern** (regex) — proving every
   feeder generates a contract-shaped value over real HTTP. Deep checksum honesty is unit-tested in
   `RandomFeedersSpec`.
-- **Note**: the overlays aren't compiled by the library build. A pull request into `main` compiles
-  and runs the Scala one only; the Java and Kotlin ones run after the merge, so when a change touches
-  them, start `ci.yml` by hand on the branch.
-- **When `candidate` fails**: it runs on every commit of `main`, on a pull request into `release/*`
-  and by hand. After an accidental failure re-run all jobs, not the failed ones alone: those keep the
-  older revision of `demo-repository`.
+- **Note**: the overlays aren't compiled by the library build. A pull request into `main` that touches
+  the build or the code compiles and runs all of them: `Example overlay` and `examples`.
+- **When `examples` or `candidate` fails**: `candidate` adds the simulations of `demo-repository` and
+  runs on every commit of `main`, on a pull request into `release/*` and by hand. After an accidental
+  failure re-run all jobs, not the failed ones alone: those keep the older revision of
+  `demo-repository`.
 
 ### 5. Compile Guard — `Test` config
 - **For**: locking public DSL signatures (compatibility, Constitution II).
@@ -142,7 +142,8 @@ The Gatling runtime/DSL is **never** in the mock column.
 | Unit/component | `sbt "Test/testOnly"` | layers 1 (ScalaMock for HTTP), 2, 5, 6 | no |
 | Integration | `sbt integration/testOnly` | layer 3 | yes |
 | Full Gatling e2e, Scala on sbt 2 (in `examples/`) | `sbt 'Gatling/testOnly *'` in the overlay, job `Example overlay` | layer 4 | no |
-| Full Gatling e2e, Scala on sbt 1, Java and Kotlin, and the simulations of `demo-repository` | job `candidate`: every commit of `main`, pull requests into `release/*`, by hand | layer 4 | yes |
+| Full Gatling e2e, Scala on sbt 1, Java and Kotlin | job `examples`: pull requests into `main` that touch the build or the code | layer 4 | yes |
+| The same, and the simulations of `demo-repository` | job `candidate`: every commit of `main`, pull requests into `release/*`, by hand | layer 4 | yes |
 | Coverage | `sbt clean coverage "Test/testOnly" "integration/testOnly" coverageOff coverageReport coverageAggregate` (≥75%/66%) | breadth | yes |
 
 ### Supported sbt majors and per-major gate availability

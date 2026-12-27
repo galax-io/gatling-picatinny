@@ -95,7 +95,7 @@ change:
    `JwtSpec`. WireMock lives ONLY in the overlay's test scope, never in the library. The library
    stays `Provided`/non-runnable (no `GatlingPlugin`). The Scala overlay runs here on sbt 2; the
    Scala (sbt 1), Java and Kotlin overlays run in `demo-repository`, on a build of the commit, on
-   every commit of `main`.
+   a pull request that touches the build or the code and on every commit of `main`.
 5. **Compile guard** (`Test`): compile-only specs locking public DSL signatures.
 6. **Facade delegation** (`Test`, JUnit 5): facade output == Scala-core output; no
    facade-only logic.

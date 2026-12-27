@@ -263,6 +263,21 @@ jobs:
             exit 1
           fi
 
+  # The Scala (sbt 1), Java and Kotlin examples alone, in demo-repository, on a build of the merge result of a pull request
+  # into main. The simulations of the protocols wait for the merge (BCKLG-1657).
+  examples:
+    name: Examples in demo-repository
+    needs: [changes]
+    if: >-
+      github.event_name == 'pull_request' && !startsWith(github.base_ref, 'release/')
+      && needs.changes.outputs.runtime == 'true'
+    permissions:
+      contents: read
+    uses: galax-io/demo-repository/.github/workflows/candidate.yml@main
+    with:
+      commit: ${{ github.sha }}
+      examples-only: true
+
   # Every simulation of demo-repository, and the Scala (sbt 1), Java and Kotlin examples in new projects of the released
   # templates, on a build of this commit that is published nowhere (BCKLG-1657). It needs no other job and is never
   # filtered by changed files: a release takes only the checks a commit already has. If a failure was accidental, re-run
