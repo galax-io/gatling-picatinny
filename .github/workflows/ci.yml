@@ -12,8 +12,9 @@ permissions:
   checks: write        # EnricoMi test-result publishing (FR-022)
   pull-requests: write # surface per-gate test results on the PR
 
+# A push to main has a group of its own: a release takes the checks of the commit, so the next merge must not cancel them.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -449,6 +450,19 @@ jobs:
       - name: Remove local artifact from M2 before cache save
         if: always() && matrix.template == 'java-maven'
         run: rm -rf ~/.m2/repository/org/galaxio
+
+  # Every simulation of demo-repository, and the Scala (sbt 1), Java and Kotlin examples in new projects of the released
+  # templates, on a build of this commit that is published nowhere (BCKLG-1657). It needs no other job and is never
+  # filtered by changed files: a release takes only the checks a commit already has. If a failure was accidental, re-run
+  # all jobs, not the failed ones alone: those keep the older revision of demo-repository.
+  candidate:
+    name: Candidate in demo-repository
+    if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')
+    permissions:
+      contents: read
+    uses: galax-io/demo-repository/.github/workflows/candidate.yml@main
+    with:
+      commit: ${{ github.sha }}
 
   coverage:
     name: Coverage
