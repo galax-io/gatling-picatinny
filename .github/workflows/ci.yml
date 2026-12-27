@@ -12,8 +12,9 @@ permissions:
   checks: write        # EnricoMi test-result publishing (FR-022)
   pull-requests: write # surface per-gate test results on the PR
 
+# A push to main has a group of its own: a release takes the checks of the commit, so the next merge must not cancel them.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -461,7 +462,7 @@ jobs:
       contents: read
     uses: galax-io/demo-repository/.github/workflows/candidate.yml@main
     with:
-      commit: ${{ github.event.pull_request.head.sha || github.sha }}
+      commit: ${{ github.sha }}
 
   coverage:
     name: Coverage
