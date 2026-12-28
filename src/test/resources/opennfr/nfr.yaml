@@ -54,4 +54,4 @@ spec:
       selector:
         loadtest.group.name: [myGroup]
       criteria:
-        - {displayName: 95 перцентиль времени выполнения, metric: loadtest.group.duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
+        - {displayName: 95 перцентиль времени выполнения, metric: loadtest.group.cumulated_duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}

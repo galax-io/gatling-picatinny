@@ -9,4 +9,4 @@ spec:
       selector:
         loadtest.group.name: [myGroup]
       criteria:
-        - {metric: loadtest.group.duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
+        - {metric: loadtest.group.cumulated_duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}

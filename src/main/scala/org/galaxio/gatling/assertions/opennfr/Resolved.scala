@@ -21,9 +21,9 @@ private[opennfr] object Scope {
     *
     * Renders through the very same `details(...)` path as [[Details]] — Gatling exposes one time metric and picks the group's
     * cumulated statistic purely by path resolution, so nothing about the emitted assertion distinguishes the two. This is a
-    * separate case anyway because it is the only scope whose ADMISSIBLE METRIC differs: `loadtest.group.duration` here and
-    * nowhere else, `loadtest.request.duration` everywhere else and not here. Keeping it in the type is what makes the compiler
-    * demand a pairing decision when a metric name is added, rather than letting a new one silently inherit the wrong
+    * separate case anyway because it is the only scope whose ADMISSIBLE METRIC differs: `loadtest.group.cumulated_duration`
+    * here and nowhere else, `loadtest.request.duration` everywhere else and not here. Keeping it in the type is what makes the
+    * compiler demand a pairing decision when a metric name is added, rather than letting a new one silently inherit the wrong
     * admissibility.
     */
   final case class Group(parts: List[String]) extends Scope

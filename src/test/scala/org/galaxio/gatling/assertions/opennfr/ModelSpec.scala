@@ -108,7 +108,7 @@ class ModelSpec extends AnyWordSpec with Matchers with EitherValues with OptionV
       val groupItself                                             = Requirement(
         "mygroup-itself",
         Map(myGroup),
-        List(Predicate(None, Some("loadtest.group.duration"), "p95", "lt", BigDecimal(1600), "ms", None, None)),
+        List(Predicate(None, Some("loadtest.group.cumulated_duration"), "p95", "lt", BigDecimal(1600), "ms", None, None)),
         None,
       )
 

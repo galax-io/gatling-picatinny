@@ -20,7 +20,8 @@ class ReachSpec extends AnyWordSpec with Matchers with EitherValues {
   private implicit val configuration: GatlingConfiguration = GatlingConfiguration.loadForTest()
 
   private val Duration      = "loadtest.request.duration"
-  private val GroupDuration = "loadtest.group.duration"
+  private val GroupDuration = "loadtest.group.cumulated_duration"
+  private val WallClock     = "loadtest.group.duration"
   private val Ko            = Map("error.type" -> Json.fromString("*"))
 
   private def s(v: String): Json                     = Json.fromString(v)
@@ -136,9 +137,6 @@ class ReachSpec extends AnyWordSpec with Matchers with EitherValues {
 
   "Reach, refusing what Gatling cannot assert" should {
 
-    // Upstream v0.8.0 turned this row from `cannot` to `can` by minting `loadtest.group.duration`
-    // (#328). The scope now renders — but ONLY with the group metric, which is the half a design
-    // that merely "adds the new row" would miss.
     "render a hierarchy-only selector when paired with the group metric" in {
       render(req("loadtest.group.name" -> list("G")), pred("p95", op = "lt", metric = Some(GroupDuration))).value shouldBe
         details(AssertionPathParts(List("G"))).responseTime.percentile(95).lt(500)
@@ -152,6 +150,16 @@ class ReachSpec extends AnyWordSpec with Matchers with EitherValues {
     "refuse the group metric under any other selector" in {
       render(req("loadtest.request.name" -> s("X")), pred("p95", metric = Some(GroupDuration))).left.value should
         include("only under a selector naming a group hierarchy")
+    }
+
+    "refuse the wall-clock group metric under any other selector" in {
+      render(req("loadtest.request.name" -> s("X")), pred("p95", metric = Some(WallClock))).left.value should
+        include("only under a selector naming a group hierarchy")
+    }
+
+    "render the pre-0.19 spelling of the group metric as before, so a written document keeps loading" in {
+      render(req("loadtest.group.name" -> list("G")), pred("p95", op = "lt", metric = Some(WallClock))).value shouldBe
+        details(AssertionPathParts(List("G"))).responseTime.percentile(95).lt(500)
     }
 
     "refuse a `*` hierarchy element, which no scope carries as a path part" in {
@@ -291,24 +299,44 @@ class ReachSpec extends AnyWordSpec with Matchers with EitherValues {
     }
   }
 
+  "Reach, on the duration units" should {
+
+    "convert ns, us, min and h exactly, for a request and for a group" in {
+      val group = req("loadtest.group.name" -> list("G"))
+      render(anywhere, pred("max", threshold = 500000000, unit = "ns")).value shouldBe global.responseTime.max.lte(500)
+      render(anywhere, pred("max", threshold = 500000, unit = "us")).value shouldBe global.responseTime.max.lte(500)
+      render(anywhere, pred("max", threshold = BigDecimal("0.5"), unit = "min")).value shouldBe global.responseTime.max.lte(
+        30000,
+      )
+      render(group, pred("max", threshold = BigDecimal("0.5"), unit = "h", metric = Some(GroupDuration))).value shouldBe
+        details(grp("G")).responseTime.max.lte(1800000)
+    }
+
+    "refuse a threshold that is not a whole number of milliseconds rather than rounding it" in {
+      render(anywhere, pred("max", threshold = 1500, unit = "ns")).left.value should include("whole number")
+    }
+  }
+
   "Reach, where this library decides what upstream leaves open" should {
 
-    "point every locally-decided refusal at the register that records why" in {
-      Reach.localDecisions should not be empty
+    "record the one spelling it still accepts against the published table" in {
+      Reach.localDecisions.map(_.what) shouldBe List("`loadtest.group.duration` as the cumulated time")
       Reach.localDecisions.foreach(d => d.upstream should not be empty)
-      render(anywhere, pred("count", threshold = 5, unit = "{request}")).left.value should include("opennfr")
-      render(anywhere, pred("p95", threshold = 1500000, unit = "us")).left.value should include("opennfr")
     }
 
     "not mark a rule the published tables do decide" in {
       render(anywhere, pred("p95", op = "neq")).left.value should not include "opennfr"
     }
 
+    "refuse count and rate over a metric as the published table does, with no disagreement left to point at" in {
+      render(anywhere, pred("count", threshold = 5, unit = "{request}")).left.value should not include "opennfr"
+      render(anywhere, pred("rate", threshold = 5, unit = "{request}/s")).left.value should include("no equivalent")
+    }
+
     "not mark a shape the register does not name — a typo is a typo, not a disagreement" in {
       // p100 is outside the schema's percentile pattern and a natural mistake; the register says nothing about it.
       render(anywhere, pred("p100")).left.value should not include "opennfr"
       render(anywhere, pred("median")).left.value should not include "opennfr"
-      // The duration-unit row is about response time; `min` is simply not a unit of a share.
       render(anywhere, pred("rate", threshold = 5, unit = "min", metric = None, bad = Some(Ko))).left.value should
         not include "opennfr"
     }

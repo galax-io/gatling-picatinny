@@ -19,7 +19,13 @@ private[opennfr] object Reach {
   private val Hierarchy       = "loadtest.group.name"
   private val Request         = "loadtest.request.name"
   private val RequestDuration = "loadtest.request.duration"
-  private val GroupDuration   = "loadtest.group.duration"
+  private val GroupDuration   = "loadtest.group.cumulated_duration"
+
+  /** What this library documented for a group up to 1.31.0. Upstream `v0.18.0` gave the name to the wall-clock time of a
+    * traversal, which the assertion DSL cannot read: see [[localDecisions]].
+    */
+  private val WallClockGroupDuration = "loadtest.group.duration"
+  private val GroupMetrics           = Set(GroupDuration, WallClockGroupDuration)
 
   /** Retired at upstream `v0.8.0` — NOT aliased. It named the vantage, the protocol and the granularity in one string when a
     * load generator fixes only the first, and it is published by producers this format is not, so one string could carry two
@@ -31,73 +37,56 @@ private[opennfr] object Reach {
   /** The response-time statistic `loadtest.request.duration` resolves to. */
   private val ResponseTime = "responseTime"
 
-  /** The statistic `loadtest.group.duration` resolves to: the SUM of the durations of the operations the group encloses, not
-    * the elapsed time of the traversal, so a run that pauses inside a group is not charged for the pause. Gatling computes the
-    * wall-clock quantity too, but it is absent from the interface assertions read, so no configuration makes it assertable.
+  /** The statistic `loadtest.group.cumulated_duration` resolves to: the SUM of the durations of the operations the group
+    * encloses, not the elapsed time of the traversal, so a run that pauses inside a group is not charged for the pause. Gatling
+    * computes the wall-clock quantity too, but it is absent from the interface assertions read, so no configuration makes it
+    * assertable.
     */
   private val GroupCumulatedResponseTime = "groupCumulatedResponseTime"
-
-  /** Both native duration statistics. Membership, not equality against `responseTime`: with a second statistic in play an
-    * equality test would make the duration-unit note one-sided, so a group predicate carrying `ns`/`us`/`min`/`h` would be
-    * refused WITHOUT the pointer to the register.
-    */
-  private val DurationNatives = Set(ResponseTime, GroupCumulatedResponseTime)
-
-  /** The four duration units the published Units table excludes and `responseTime` in fact reaches. */
-  private val ExcludedDurationUnits = Set("ns", "us", "min", "h")
-
-  /** The two aggregations the published table refuses over a metric and Gatling in fact computes. */
-  private val RefusedOverMetric = Set("count", "rate")
 
   /** The one numerator that has a Gatling correspondence: `failedRequests` counts KO and nothing else. */
   private val KoFraction: Map[String, Json] = Map("error.type" -> Json.fromString(Star))
 
-  /** One place where this library follows a published rule it has reason to think wrong (FR-011).
-    *
-    * The reach tables are upstream's and are followed by default. Where following them costs something, the cost is recorded
-    * here with the upstream issue rather than silently paid or silently avoided — and the refusal message points here, so a
-    * user who hits it can see it is a known disagreement and not a bug in this library.
-    *
-    * A note is attached only where the row it names is the row that actually refused: a typo is a typo, not a disagreement.
+  /** One place where this library departs from a published rule (FR-011), recorded with the upstream release it departs from
+    * rather than silently taken.
     *
     * @param what
     *   the shape affected
     * @param upstream
-    *   where the disagreement is recorded upstream
+    *   where the published rule is recorded upstream
     * @param why
-    *   what following the published row costs
+    *   why the departure is taken and what ends it
     */
   final case class LocalDecision(what: String, upstream: String, why: String)
 
-  private val OverMetric      = "`count` and `rate` over a metric"
-  private val DurationUnitRow = "the duration units `ns`, `us`, `min` and `h`"
-
   val localDecisions: List[LocalDecision] = List(
     LocalDecision(
-      what = OverMetric,
-      upstream = "opennfr — reported from here, not yet filed",
-      why = "The published row refuses both. Gatling computes them from the same buffer that produces the percentiles: every " +
-        "request record contributes one response-time observation, so allRequests.count IS the count of observations of " +
-        "loadtest.request.duration. The row looks over-refusing, and the published table is followed until upstream settles it.",
-    ),
-    LocalDecision(
-      what = DurationUnitRow,
-      upstream = "opennfr#74",
-      why = "The published Units table calls them unreachable. responseTime reaches all four exactly, by the same conversion " +
-        "that makes `s` renderable. The published table is followed until upstream settles it.",
+      what = "`loadtest.group.duration` as the cumulated time",
+      upstream = "opennfr v0.18.0",
+      why = "Upstream gives the name to the wall-clock time of a group and refuses it for Gatling. Documents written for " +
+        "picatinny 1.31.0 use it for the cumulated time, so 1.x keeps rendering them with a warning and 2.0.0 refuses it.",
     ),
   )
 
-  private def decided(shape: String): String =
-    localDecisions
-      .find(_.what == shape)
-      .map(d => s" (a known disagreement with the published table — see ${d.upstream})")
-      .getOrElse("")
+  /** The warning a predicate that resolves is still owed, if any. */
+  def deprecation(p: Predicate): Option[String] =
+    Option.when(p.metric.contains(WallClockGroupDuration))(
+      s"metric `$WallClockGroupDuration` is the wall-clock time of a group since OpenNFR v0.18.0, which Gatling cannot assert. " +
+        s"It is checked against the cumulated time of the group's requests, as before: write `$GroupDuration`. " +
+        "picatinny 2.0.0 refuses this spelling.",
+    )
 
   private val Percentile = """^p(\d{1,2}(?:\.\d+)?)$""".r
 
   // Units are per statistic, not a shared pool: a unit valid for one is not thereby valid for another.
-  private val Time   = Map("ms" -> BigDecimal(1), "s" -> BigDecimal(1000))
+  private val Time   = Map(
+    "ns"  -> BigDecimal("0.000001"),
+    "us"  -> BigDecimal("0.001"),
+    "ms"  -> BigDecimal(1),
+    "s"   -> BigDecimal(1000),
+    "min" -> BigDecimal(60000),
+    "h"   -> BigDecimal(3600000),
+  )
   private val Share  = Map("%" -> BigDecimal(1), "1" -> BigDecimal(100))
   private val Count  = Map("{request}" -> BigDecimal(1))
   private val PerSec = Map("{request}/s" -> BigDecimal(1))
@@ -126,12 +115,7 @@ private[opennfr] object Reach {
           "recorded group and request names only",
       )
     else
-      // The key set is non-empty and drawn from the two above, so an absent request name means the hierarchy is present:
-      // there is no fourth combination to handle, and none is invented here.
       selector.get(Request) match {
-        // A hierarchy with no request name resolves to the GROUP. Upstream `v0.8.0` minted the
-        // metric name the old refusal was waiting on, so this row is `can` — but ONLY paired with
-        // `loadtest.group.duration`, which `measure` enforces.
         case None => selector.get(Hierarchy).fold[Either[String, Scope]](Right(Scope.Global))(hierarchy(_).map(Scope.Group))
 
         case Some(r) if r.asString.contains(Star) && !selector.contains(Hierarchy) => Right(Scope.ForAll)
@@ -176,10 +160,7 @@ private[opennfr] object Reach {
     factors
       .get(p.unit)
       .map(p.threshold * _)
-      .toRight(
-        s"unit `${p.unit}` is not a unit of $native" +
-          (if (DurationNatives.contains(native) && ExcludedDurationUnits.contains(p.unit)) decided(DurationUnitRow) else ""),
-      )
+      .toRight(s"unit `${p.unit}` is not a unit of $native")
 
   /** Where the target is a whole number, the converted threshold must be one — refused, never rounded, because rounding moves
     * the bar the author wrote.
@@ -226,19 +207,30 @@ private[opennfr] object Reach {
       m  <- measure(sc, p)
     } yield Resolved(sc, m, op)
 
-  /** The metric axis is resolved WITH the scope, because upstream `v0.8.0` pairs the two in BOTH directions:
-    * `loadtest.group.duration` only under a group scope, `loadtest.request.duration` under every scope except it. Resolving
-    * them independently could express the newly permitted row but not the reciprocal refusal, and would let a future metric
-    * name be added without the compiler demanding a decision for the group case.
+  /** The metric axis is resolved WITH the scope, because upstream pairs the two in BOTH directions: a group metric only under a
+    * group scope, `loadtest.request.duration` under every scope except it. Resolving them independently could express the
+    * permitted row but not the reciprocal refusal.
     */
   private def isGroup(sc: Scope): Boolean = sc match {
     case _: Scope.Group => true
     case _              => false
   }
 
+  private def duration(p: Predicate, native: String): Either[String, Measure] = {
+    val millis = wholeInt(p, native, Time)
+    p.aggregation match {
+      case Percentile(n) => millis.map(v => Measure.Percentile(n.toDouble, v))
+      case "max"         => millis.map(v => Measure.Max(v))
+      case "min"         => millis.map(v => Measure.Min(v))
+      case "avg"         => millis.map(v => Measure.Mean(v))
+      case "stddev"      => millis.map(v => Measure.StdDev(v))
+      case "sum"         => Left(s"aggregation `sum` over a metric has no equivalent: $native offers no sum")
+      case other         => Left(s"aggregation `$other` over a metric has no equivalent")
+    }
+  }
+
   private def measure(sc: Scope, p: Predicate): Either[String, Measure] =
     (p.metric, p.bad, p.good) match {
-      // The schema forbids these three. Nothing here validates against the schema, so its rules are enforced (FR-004).
       case (_, Some(_), Some(_)) => Left("at most one side of a fraction: `bad` and `good` cannot both be present")
       case (Some(_), Some(_), _) => Left("a metric is measured; a fraction is counted — `metric` cannot be carried with `bad`")
       case (Some(_), _, Some(_)) => Left("a metric is measured; a fraction is counted — `metric` cannot be carried with `good`")
@@ -246,8 +238,6 @@ private[opennfr] object Reach {
       case (_, _, Some(_)) =>
         Left("`good` has no expressible numerator: a selector matches presence and never absence")
 
-      // The retired name is refused everywhere, and the message names its replacement: an author who
-      // hits this needs to be told what to write, not merely that something is wrong.
       case (Some(RetiredDuration), None, None) =>
         Left(
           s"metric `$RetiredDuration` was retired in OpenNFR v0.8.0 and is not aliased: it named the vantage, the protocol " +
@@ -255,16 +245,13 @@ private[opennfr] object Reach {
             s"duration of one recorded operation, or `$GroupDuration` under a selector naming only a group hierarchy",
         )
 
-      // `loadtest.group.duration` is admitted ONLY under a group scope.
-      case (Some(GroupDuration), None, None) if !isGroup(sc) =>
+      case (Some(metric), None, None) if GroupMetrics.contains(metric) && !isGroup(sc) =>
         Left(
-          s"metric `$GroupDuration` is admitted only under a selector naming a group hierarchy with no request name: that is " +
+          s"metric `$metric` is admitted only under a selector naming a group hierarchy with no request name: that is " +
             "the only scope that resolves to a group, and a request has no group statistics",
         )
 
-      // ...and under a group scope it is the ONLY admissible metric: the path resolves to the group,
-      // whose statistics are its own, so nothing about the enclosed requests is reachable there.
-      case (metric, None, None) if isGroup(sc) && !metric.contains(GroupDuration) =>
+      case (metric, None, None) if isGroup(sc) && !metric.exists(GroupMetrics.contains) =>
         Left(
           metric.fold(
             "a selector naming only a group hierarchy resolves to the group, whose statistics are its own: a predicate with " +
@@ -275,38 +262,9 @@ private[opennfr] object Reach {
           ),
         )
 
-      case (Some(GroupDuration), None, None) =>
-        val millis = wholeInt(p, GroupCumulatedResponseTime, Time)
-        p.aggregation match {
-          case Percentile(n) => millis.map(v => Measure.Percentile(n.toDouble, v))
-          case "max"         => millis.map(v => Measure.Max(v))
-          case "min"         => millis.map(v => Measure.Min(v))
-          case "avg"         => millis.map(v => Measure.Mean(v))
-          case "stddev"      => millis.map(v => Measure.StdDev(v))
-          case "sum"         =>
-            Left(s"aggregation `sum` over a metric has no equivalent: $GroupCumulatedResponseTime offers no sum")
-          case other         =>
-            Left(
-              s"aggregation `$other` over a metric has no equivalent" +
-                (if (RefusedOverMetric.contains(other)) decided(OverMetric) else ""),
-            )
-        }
+      case (Some(metric), None, None) if GroupMetrics.contains(metric) => duration(p, GroupCumulatedResponseTime)
 
-      case (Some(RequestDuration), None, None) =>
-        val millis = wholeInt(p, ResponseTime, Time)
-        p.aggregation match {
-          case Percentile(n) => millis.map(v => Measure.Percentile(n.toDouble, v))
-          case "max"         => millis.map(v => Measure.Max(v))
-          case "min"         => millis.map(v => Measure.Min(v))
-          case "avg"         => millis.map(v => Measure.Mean(v))
-          case "stddev"      => millis.map(v => Measure.StdDev(v))
-          case "sum"         => Left("aggregation `sum` over a metric has no equivalent: responseTime offers no sum")
-          case other         =>
-            Left(
-              s"aggregation `$other` over a metric has no equivalent" +
-                (if (RefusedOverMetric.contains(other)) decided(OverMetric) else ""),
-            )
-        }
+      case (Some(RequestDuration), None, None) => duration(p, ResponseTime)
 
       case (Some(metric), None, None) =>
         Left(s"metric `$metric` is not addressable: the assertion DSL reaches response time and request counts only")
@@ -340,9 +298,6 @@ private[opennfr] object Reach {
       case Scope.Global         => global
       case Scope.ForAll         => forAll
       case Scope.Details(parts) => details(AssertionPathParts(parts))
-      // The SAME constructor as Details: Gatling has one time metric and chooses the group's
-      // cumulated statistic by resolving the path, so the emitted assertion is indistinguishable.
-      // The distinction lives in the document, and in which metric name `measure` admitted.
       case Scope.Group(parts)   => details(AssertionPathParts(parts))
     }
 

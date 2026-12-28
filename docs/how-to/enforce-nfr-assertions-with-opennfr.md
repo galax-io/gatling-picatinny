@@ -1,10 +1,10 @@
 # Enforce Non-Functional Requirements with OpenNFR
 
-Use this guide when you want to define latency, error-rate, and throughput assertions in a tool-agnostic OpenNFR `v0.8.0` YAML file (`RequirementSet`) and enforce them in a Gatling simulation.
+Use this guide when you want to define latency, error-rate, and throughput assertions in a tool-agnostic OpenNFR `v0.19.0` YAML file (`RequirementSet`) and enforce them in a Gatling simulation.
 
 ## Write an OpenNFR `RequirementSet` YAML File
 
-1. Create `src/test/resources/nfr.yaml` using `apiVersion: opennfr.io/v1`, `kind: RequirementSet`, `loadtest.request.duration` for request latencies, and `loadtest.group.duration` for group-level latencies:
+1. Create `src/test/resources/nfr.yaml` using `apiVersion: opennfr.io/v1`, `kind: RequirementSet`, `loadtest.request.duration` for request latencies, and `loadtest.group.cumulated_duration` for group-level latencies (the sum of the group's requests, pauses excluded):
 
 ```yaml
 apiVersion: opennfr.io/v1
@@ -33,7 +33,7 @@ spec:
       selector:
         loadtest.group.name: [Checkout]
       criteria:
-        - {metric: loadtest.group.duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
+        - {metric: loadtest.group.cumulated_duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
 ```
 
 > **Put run-existence guards on `{}` (global) rather than `{loadtest.request.name: "*"}`:** A `forAll` selector expands to zero assertions if zero requests were recorded and passes vacuously.

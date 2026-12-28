@@ -49,7 +49,7 @@ private[opennfr] object RequirementSet {
   val Kind: String       = "RequirementSet"
 
   /** The upstream release this renderer is written against, in one place. */
-  val TracksRelease: String = "v0.8.0"
+  val TracksRelease: String = "v0.19.0"
 
   private final case class Spec(requirements: List[Requirement])
 

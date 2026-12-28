@@ -1,5 +1,6 @@
 package org.galaxio.gatling.assertions.opennfr
 
+import com.typesafe.scalalogging.StrictLogging
 import io.gatling.commons.stats.assertion.Assertion
 import io.gatling.core.Predef._
 import io.gatling.core.config.GatlingConfiguration
@@ -9,7 +10,7 @@ import scala.util.Using
 
 /** Builds Gatling assertions from an [[https://github.com/galax-io/opennfr OpenNFR]] `RequirementSet`.
   *
-  * '''Experimental.''' OpenNFR is pre-1.0 and moves; this tracks release `v0.8.0` of it, and the surface is outside the
+  * '''Experimental.''' OpenNFR is pre-1.0 and moves; this tracks release `v0.19.0` of it, and the surface is outside the
   * binary-compatibility guarantee the rest of this library keeps. The deprecated NFR-YAML path
   * ([[org.galaxio.gatling.assertions.AssertionsBuilder]]) is untouched and keeps its guarantees in full.
   *
@@ -19,7 +20,7 @@ import scala.util.Using
   * simulation that silently ran nine of ten checks is the failure this exists to prevent — and it carries every reason rather
   * than the first, so one build run surfaces every mistake.
   */
-object OpenNfrAssertions {
+object OpenNfrAssertions extends StrictLogging {
 
   /** Builds the assertions an OpenNFR document denotes.
     *
@@ -68,10 +69,19 @@ object OpenNfrAssertions {
       .map(reason => s"${requirement.name}/${predicate.identity}: $reason")
 
     attempted.partitionMap(identity) match {
-      case (Nil, resolved) => Right(resolved)
+      case (Nil, resolved) =>
+        warnings(d).foreach(warning => logger.warn(warning))
+        Right(resolved)
       case (reasons, _)    => Left(reasons)
     }
   }
+
+  private def warnings(d: RequirementSet): List[String] =
+    for {
+      requirement <- d.requirements
+      predicate   <- requirement.predicates
+      warning     <- Reach.deprecation(predicate)
+    } yield s"${requirement.name}/${predicate.identity}: $warning"
 
   private def read(path: String): Either[List[String], String] =
     Using(Source.fromFile(path, "UTF-8"))(_.mkString).toEither.left

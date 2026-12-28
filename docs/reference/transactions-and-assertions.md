@@ -1,6 +1,6 @@
 # Transactions and Assertions Reference
 
-This reference documents Picatinny's transaction tracking DSL (`SimulationWithTransactions`), the experimental OpenNFR `v0.8.0` assertion renderer (`OpenNfrAssertions`), and the deprecated NFR-YAML loader (`assertionFromYaml`).
+This reference documents Picatinny's transaction tracking DSL (`SimulationWithTransactions`), the experimental OpenNFR `v0.19.0` assertion renderer (`OpenNfrAssertions`), and the deprecated NFR-YAML loader (`assertionFromYaml`).
 
 ## Transactions
 
@@ -24,7 +24,7 @@ Simulations using transactions must extend `SimulationWithTransactions`, which a
 
 ## OpenNFR Assertions (Experimental)
 
-Tracks upstream [OpenNFR](https://github.com/galax-io/opennfr) **`v0.8.0`**. Outside Picatinny's binary-compatibility guarantee because OpenNFR is pre-1.0.
+Tracks upstream [OpenNFR](https://github.com/galax-io/opennfr) **`v0.19.0`**. Outside Picatinny's binary-compatibility guarantee because OpenNFR is pre-1.0.
 
 ### Entry Points
 
@@ -51,14 +51,14 @@ Tracks upstream [OpenNFR](https://github.com/galax-io/opennfr) **`v0.8.0`**. Out
 | `{loadtest.request.name: "<req>"}` | `details("<req>")` | `loadtest.request.duration`, `bad: {error.type: "*"}`, request `count` / `rate` |
 | `{loadtest.group.name: ["g1", ...], loadtest.request.name: "<req>"}` | `details("g1" / ... / "<req>")` | `loadtest.request.duration`, `bad: {error.type: "*"}`, request `count` / `rate` |
 | `{loadtest.request.name: "*"}` | `forAll` | `loadtest.request.duration`, `bad: {error.type: "*"}`, request `count` / `rate` (cannot combine with `loadtest.group.name`) |
-| `{loadtest.group.name: ["g1", ...]}` (no request name) | `details("g1" / ...)` | **Only** `loadtest.group.duration` (cumulated group response time, excluding pauses) |
+| `{loadtest.group.name: ["g1", ...]}` (no request name) | `details("g1" / ...)` | **Only** `loadtest.group.cumulated_duration` (cumulated group response time, excluding pauses) |
 
 ### Supported Metrics, Aggregations, Units, and Operators
 
 | Shape | Metric / Numerator | Aggregations | Units | Target |
 |---|---|---|---|---|
-| Request latency | `metric: loadtest.request.duration` | `p<N>` (e.g. `p50`, `p95`, `p99`, `p99.5`), `max`, `min`, `avg`, `stddev` | `ms`, `s` | `responseTime` (must resolve to exact whole 32-bit integer `ms`) |
-| Group latency | `metric: loadtest.group.duration` | `p<N>`, `max`, `min`, `avg`, `stddev` | `ms`, `s` | `groupCumulatedResponseTime` (must resolve to exact whole 32-bit integer `ms`) |
+| Request latency | `metric: loadtest.request.duration` | `p<N>` (e.g. `p50`, `p95`, `p99`, `p99.5`), `max`, `min`, `avg`, `stddev` | `ns`, `us`, `ms`, `s`, `min`, `h` | `responseTime` (must resolve to exact whole 32-bit integer `ms`) |
+| Group latency | `metric: loadtest.group.cumulated_duration` | `p<N>`, `max`, `min`, `avg`, `stddev` | `ns`, `us`, `ms`, `s`, `min`, `h` | `groupCumulatedResponseTime` (must resolve to exact whole 32-bit integer `ms`) |
 | Failure share | `bad: {error.type: "*"}` | `rate` | `%` (`×1`), `1` (`×100`) | `failedRequests.percent` (`Double`) |
 | Failure count | `bad: {error.type: "*"}` | `count` | `{request}` | `failedRequests.count` (whole 64-bit integer) |
 | Total count | *(no `metric`/`bad`/`good`)* | `count` | `{request}` | `allRequests.count` (whole 64-bit integer) |
@@ -68,12 +68,10 @@ Supported operators (`op`): `lt`, `lte`, `gt`, `gte`, `eq` (mapped to `.lt`, `.l
 
 ### Refused Shapes and Known Upstream Disagreements
 
-- **Retired metric**: `http.client.request.duration` (retired in OpenNFR `v0.8.0`) is refused with a pointer to `loadtest.request.duration` / `loadtest.group.duration`.
+- **Retired metric**: `http.client.request.duration` (retired in OpenNFR `v0.8.0`) is refused with a pointer to `loadtest.request.duration` / `loadtest.group.cumulated_duration`.
 - **Refused constructs**: `neq`, `sum`, `good`, `bad` unless equal to `{error.type: "*"}` (for example `{}` or `{error.type: "500"}` are refused), combining `metric` with `bad`/`good`, empty path parts, wildcards in `loadtest.group.name`, non-integer millisecond thresholds (for example `1.0005 s`).
 - **Known upstream divergences**:
-  - `count` and `rate` over a metric (`loadtest.request.duration` / `loadtest.group.duration`) are refused per upstream reach tables.
-  - Duration units `ns`, `us`, `min`, `h` are refused per upstream Units table (`opennfr#74`).
-  - `allRequests.count` and `failedRequests.count` accept whole 64-bit `Long` values here (upstream `v0.8.0` specifies `Int`).
+  - `loadtest.group.duration` still renders as the cumulated group time, with a warning, as picatinny 1.31.0 documented it. Upstream gives the name to the wall-clock time and refuses it; so will picatinny 2.0.0.
   - The YAML decoder checks `apiVersion`, `kind`, `spec.requirements.nonEmpty`, and decoded field types; it does not enforce `metadata.name`, `minItems` on `criteria`/`guards`, the requirement `name` regex, or reject unknown fields.
 
 ## Legacy NFR-YAML Assertions (Deprecated since `1.18.0`)

@@ -10,7 +10,7 @@ The `1.32.0` deprecations below, the label normalization, and the `FakerApi` met
 
 | Deprecated symbol | Since | Replacement |
 |---|---|---|
-| `org.galaxio.gatling.assertions.AssertionsBuilder.assertionFromYaml` | `1.18.0` | `org.galaxio.gatling.assertions.opennfr.OpenNfrAssertions.fromYaml` (experimental, OpenNFR `v0.8.0`) |
+| `org.galaxio.gatling.assertions.AssertionsBuilder.assertionFromYaml` | `1.18.0` | `org.galaxio.gatling.assertions.opennfr.OpenNfrAssertions.fromYaml` (experimental, OpenNFR `v0.19.0`) |
 | `org.galaxio.gatling.javaapi.Assertions.assertionFromYaml` | `1.18.0` | `org.galaxio.gatling.javaapi.OpenNfrAssertions.fromYaml` |
 | `org.galaxio.gatling.javaapi.AssertionBuilderException` | `1.18.0` | `org.galaxio.gatling.assertions.opennfr.OpenNfrException` |
 

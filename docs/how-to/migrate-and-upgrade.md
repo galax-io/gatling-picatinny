@@ -119,7 +119,7 @@ See the [Deprecations Reference](../reference/deprecations.md) for the complete 
 
 ## Migrate from Deprecated `assertionFromYaml` to OpenNFR
 
-`assertionFromYaml` is deprecated since `v1.18.0`. To move to the experimental OpenNFR `v0.8.0` loader (`OpenNfrAssertions.fromYaml`), translate each NFR-YAML entry:
+`assertionFromYaml` is deprecated since `v1.18.0`. To move to the experimental OpenNFR `v0.19.0` loader (`OpenNfrAssertions.fromYaml`), translate each NFR-YAML entry:
 
 1. Replace the envelope with `apiVersion: opennfr.io/v1` and `kind: RequirementSet`.
 2. Map each Russian key to its OpenNFR predicate (`op: lt` matches the legacy implicit `<` check):
@@ -131,7 +131,7 @@ See the [Deprecations Reference](../reference/deprecations.md) for the complete 
    - `all` → `selector: {}`
    - `GET /test/email` → `{loadtest.request.name: GET /test/email}`
    - `myGroup / GET /test/id` → `{loadtest.group.name: [myGroup], loadtest.request.name: GET /test/id}`
-   - `myGroup` (group only) → `{loadtest.group.name: [myGroup]}` with `metric: loadtest.group.duration`
+   - `myGroup` (group only) → `{loadtest.group.name: [myGroup]}` with `metric: loadtest.group.cumulated_duration`
 4. Split out any unassertable keys (such as custom/APDEX metrics that NFR-YAML skipped with a warning), because OpenNFR refuses documents containing unrenderable predicates.
 
 See [Enforce Non-Functional Requirements with OpenNFR](enforce-nfr-assertions-with-opennfr.md) and the [Transactions and Assertions Reference](../reference/transactions-and-assertions.md) for the full rule set.

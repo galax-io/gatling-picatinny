@@ -1,6 +1,7 @@
 package org.galaxio.gatling.assertions.opennfr
 
 import io.gatling.core.config.GatlingConfiguration
+import org.galaxio.gatling.testutil.LogCapture
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -26,11 +27,26 @@ class FacadeParitySpec extends AnyWordSpec with Matchers {
       viaFacade shouldBe viaCore
     }
 
-    // `group-only.yaml` used to be the REFUSAL fixture. Upstream v0.8.0 made it renderable (#328),
-    // so the facades are now compared on what they PRODUCE for it rather than on why they refuse it.
     "render the same assertions for a group-only document, on both surfaces" in {
       val doc = "src/test/resources/opennfr/group-only.yaml"
       JavaRender.assertions(doc).size shouldBe OpenNfrAssertions.assertionsFrom(doc).size
+    }
+
+    "warn about the pre-0.19 group metric on both surfaces, naming what to write and when it stops loading" in {
+      val doc    = "src/test/resources/opennfr/group-duration-legacy.yaml"
+      val logger = "org.galaxio.gatling.assertions"
+      val core   = LogCapture.warns(logger)(OpenNfrAssertions.assertionsFrom(doc))
+      val java   = LogCapture.warns(logger)(JavaRender.assertions(doc))
+
+      core should have size 1
+      core.head should (include("mygroup-itself/p95") and include("loadtest.group.cumulated_duration") and include("2.0.0"))
+      java shouldBe core
+    }
+
+    "stay silent about a document that uses the current names" in {
+      LogCapture.warns("org.galaxio.gatling.assertions")(
+        OpenNfrAssertions.assertionsFrom(translated),
+      ) shouldBe empty
     }
 
     "refuse the same document for the same reasons" in {
