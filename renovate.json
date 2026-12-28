@@ -1,0 +1,20 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": [
+    "custom.regex"
+  ],
+  "semanticCommitType": "chore",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The image an agent builds this repository in.",
+      "managerFilePatterns": [
+        ".ai-sdlc/verification.yaml"
+      ],
+      "matchStrings": [
+        "image: (?<depName>galaxioteam/gatling-sbt-builder):(?<currentValue>\\d+-\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
