@@ -29,12 +29,9 @@ class ParitySpec extends AnyWordSpec with Matchers with EitherValues {
 
   private lazy val oracle: Set[Assertion] = AssertionsBuilder.assertionsFrom(deprecated).toSet
 
-  /** The eleventh: a group-only scope. Refused until upstream `v0.8.0` minted `loadtest.group.duration`, the metric name the
-    * old refusal was waiting on — so the comparison below is now WHOLE, with nothing subtracted by name.
-    *
-    * Note what it renders to: `details(...).responseTime`, the very same call a request path makes. Gatling has one time metric
-    * and picks the group's cumulated statistic by resolving the path, so this value is indistinguishable from a request's. The
-    * distinction exists only in the document.
+  /** The eleventh: a group-only scope, spelled with `loadtest.group.cumulated_duration`. It renders to
+    * `details(...).responseTime`, the very same call a request path makes: Gatling picks the group's cumulated statistic by
+    * resolving the path, so the distinction exists only in the document.
     */
   private lazy val groupOnly: Assertion = details(grp("myGroup")).responseTime.percentile(95).lt(1600)
 
@@ -53,7 +50,7 @@ class ParitySpec extends AnyWordSpec with Matchers with EitherValues {
       rendered.distinct should have size 11
     }
 
-    "contain the eleventh, which upstream v0.8.0 made renderable" in {
+    "contain the eleventh, the group-only scope" in {
       oracle should contain(groupOnly)
       rendered should contain(groupOnly)
     }
@@ -61,9 +58,6 @@ class ParitySpec extends AnyWordSpec with Matchers with EitherValues {
 
   "the group-only scope" should {
 
-    /** The pairing binds in BOTH directions, which is the half most easily got wrong: v0.8.0 did not merely permit a new row,
-      * it also made the request metric inadmissible under that row.
-      */
     "refuse the request-duration metric, which has no meaning against a group" in {
       val r = Requirement("r", Map("loadtest.group.name" -> io.circe.Json.arr(io.circe.Json.fromString("myGroup"))), Nil, None)
       val p = Predicate(None, Some("loadtest.request.duration"), "p95", "lt", BigDecimal(1600), "ms", None, None)
@@ -73,12 +67,12 @@ class ParitySpec extends AnyWordSpec with Matchers with EitherValues {
     "refuse a predicate carrying no metric at all" in {
       val r = Requirement("r", Map("loadtest.group.name" -> io.circe.Json.arr(io.circe.Json.fromString("myGroup"))), Nil, None)
       val p = Predicate(None, None, "count", "lt", BigDecimal(10), "{request}", None, None)
-      Reach.render(r, p).left.value should include("loadtest.group.duration")
+      Reach.render(r, p).left.value should include("loadtest.group.cumulated_duration")
     }
 
     "refuse the group metric anywhere else — the reciprocal direction" in {
       val r = Requirement("r", Map("loadtest.request.name" -> io.circe.Json.fromString("GET /x")), Nil, None)
-      val p = Predicate(None, Some("loadtest.group.duration"), "p95", "lt", BigDecimal(1600), "ms", None, None)
+      val p = Predicate(None, Some("loadtest.group.cumulated_duration"), "p95", "lt", BigDecimal(1600), "ms", None, None)
       Reach.render(r, p).left.value should include("only under a selector naming a group hierarchy")
     }
   }
@@ -91,7 +85,7 @@ class ParitySpec extends AnyWordSpec with Matchers with EitherValues {
       val reason = Reach.render(r, p).left.value
       reason should include("retired in OpenNFR v0.8.0")
       reason should include("loadtest.request.duration")
-      reason should include("loadtest.group.duration")
+      reason should include("loadtest.group.cumulated_duration")
     }
   }
 

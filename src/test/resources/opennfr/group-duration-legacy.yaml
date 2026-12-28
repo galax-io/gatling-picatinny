@@ -1,0 +1,12 @@
+# The spelling picatinny 1.31.0 documented for a group, before OpenNFR split the group time in two. It still renders,
+# with a warning that names the replacement.
+apiVersion: opennfr.io/v1
+kind: RequirementSet
+metadata: {name: group-duration-legacy}
+spec:
+  requirements:
+    - name: mygroup-itself
+      selector:
+        loadtest.group.name: [myGroup]
+      criteria:
+        - {metric: loadtest.group.duration, aggregation: p95, op: lt, threshold: 1600, unit: ms}
