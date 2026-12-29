@@ -206,9 +206,9 @@ object Faker {
   private def normalizeEmailLocalPart(name: String): String = {
     val lowered    = name.toLowerCase
     val sb         = new java.lang.StringBuilder(lowered.length)
-    var pendingDot = false
-    var i          = 0
-    while (i < lowered.length) {
+    var pendingDot = false // scalafix:ok DisableSyntax.var
+    var i          = 0     // scalafix:ok DisableSyntax.var
+    while (i < lowered.length) { // scalafix:ok DisableSyntax.while
       val c = lowered.charAt(i)
       if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
         if (pendingDot && sb.length > 0) sb.append('.')
@@ -262,11 +262,11 @@ object Faker {
       Generator.delay {
         val rnd   = ThreadLocalRandom.current()
         val sb    = new java.lang.StringBuilder(39)
-        var group = 0
-        while (group < 8) {
+        var group = 0 // scalafix:ok DisableSyntax.var
+        while (group < 8) { // scalafix:ok DisableSyntax.while
           if (group > 0) sb.append(':')
-          var i = 0
-          while (i < 4) {
+          var i = 0 // scalafix:ok DisableSyntax.var
+          while (i < 4) { // scalafix:ok DisableSyntax.while
             sb.append(Ipv6HexDigits.charAt(rnd.nextInt(16)))
             i += 1
           }
@@ -804,8 +804,8 @@ object Faker {
         val rnd = ThreadLocalRandom.current()
         val sb  = new java.lang.StringBuilder(11)
         sb.append(('0' + rnd.nextInt(1, 10)).toChar)
-        var i   = 0
-        while (i < 10) {
+        var i   = 0 // scalafix:ok DisableSyntax.var
+        while (i < 10) { // scalafix:ok DisableSyntax.while
           sb.append(('0' + rnd.nextInt(0, 10)).toChar)
           i += 1
         }
@@ -819,11 +819,10 @@ object Faker {
     /** Generates a Social Security Number (SSN) in format XXX-XX-XXXX. Area numbers 000, 666, and 900-999 are excluded. */
     def ssn(formatted: Boolean = true): Generator[String] =
       Generator.delay {
-        val area   = {
-          var a = 0
-          while (a == 0 || a == 666 || a >= 900) a = ThreadLocalRandom.current().nextInt(1, 1000)
-          a
-        }
+        val area   = Iterator
+          .continually(ThreadLocalRandom.current().nextInt(1, 900))
+          .dropWhile(_ == 666)
+          .next()
         val group  = ThreadLocalRandom.current().nextInt(1, 100)
         val serial = ThreadLocalRandom.current().nextInt(1, 10000)
         if (formatted) f"$area%03d-$group%02d-$serial%04d" else f"$area%03d$group%02d$serial%04d"
@@ -839,19 +838,20 @@ object Faker {
       */
     def nino(): Generator[String] =
       Generator.delay {
-        val disallowed    = Set("BG", "GB", "NK", "KN", "TN", "NT", "ZZ")
-        val invalidFirst  = "DFIQUV"
-        val invalidSecond = "DFIQUVO"
-        val letters       = ('A' to 'Z').filterNot(ch => invalidFirst.contains(ch))
-        val secondLetters = ('A' to 'Z').filterNot(ch => invalidSecond.contains(ch))
-        var prefix        = ""
-        do {
+        val disallowed                    = Set("BG", "GB", "NK", "KN", "TN", "NT", "ZZ")
+        val invalidFirst                  = "DFIQUV"
+        val invalidSecond                 = "DFIQUVO"
+        val letters                       = ('A' to 'Z').filterNot(ch => invalidFirst.contains(ch))
+        val secondLetters                 = ('A' to 'Z').filterNot(ch => invalidSecond.contains(ch))
+        @tailrec def nextPrefix(): String = {
           val first  = letters(ThreadLocalRandom.current().nextInt(letters.size))
           val second = secondLetters(ThreadLocalRandom.current().nextInt(secondLetters.size))
-          prefix = s"$first$second"
-        } while (disallowed.contains(prefix))
-        val digits        = (1 to 6).map(_ => ThreadLocalRandom.current().nextInt(10)).mkString
-        val suffix        = ('A' to 'D')(ThreadLocalRandom.current().nextInt(4))
+          val prefix = s"$first$second"
+          if (disallowed.contains(prefix)) nextPrefix() else prefix
+        }
+        val prefix                        = nextPrefix()
+        val digits                        = (1 to 6).map(_ => ThreadLocalRandom.current().nextInt(10)).mkString
+        val suffix                        = ('A' to 'D')(ThreadLocalRandom.current().nextInt(4))
         s"$prefix$digits$suffix"
       }
   }
@@ -904,8 +904,8 @@ object Faker {
       Generator.delay {
         val rnd = ThreadLocalRandom.current()
         val sb  = new java.lang.StringBuilder(count * 8)
-        var i   = 0
-        while (i < count) {
+        var i   = 0 // scalafix:ok DisableSyntax.var
+        while (i < count) { // scalafix:ok DisableSyntax.while
           if (i > 0) sb.append(' ')
           sb.append(data(rnd.nextInt(data.size)))
           i += 1

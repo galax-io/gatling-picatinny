@@ -157,16 +157,16 @@ object Syntax {
   /** Index of the first character needing a JSON escape, or `s.length` when there is none. */
   private def jsonEscapeStart(s: String): Int = {
     val n = s.length
-    var i = 0
-    while (i < n && !jsonNeedsEscape(s.charAt(i))) i += 1
+    var i = 0 // scalafix:ok DisableSyntax.var
+    while (i < n && !jsonNeedsEscape(s.charAt(i))) i += 1 // scalafix:ok DisableSyntax.while
     i
   }
 
   /** Index of the first character needing an XML escape, or `s.length` when there is none. */
   private def xmlEscapeStart(s: String): Int = {
     val n = s.length
-    var i = 0
-    while (i < n && !xmlNeedsEscape(s.charAt(i))) i += 1
+    var i = 0 // scalafix:ok DisableSyntax.var
+    while (i < n && !xmlNeedsEscape(s.charAt(i))) i += 1 // scalafix:ok DisableSyntax.while
     i
   }
 
@@ -183,8 +183,8 @@ object Syntax {
     if (from >= n) { sb.append(s); () }
     else {
       sb.underlying.append(s, 0, from)
-      var i = from
-      while (i < n) {
+      var i = from // scalafix:ok DisableSyntax.var
+      while (i < n) { // scalafix:ok DisableSyntax.while
         s.charAt(i) match {
           case '"'          => sb.append("\\\"")
           case '\\'         => sb.append("\\\\")
@@ -214,8 +214,8 @@ object Syntax {
     if (from >= n) { sb.append(s); () }
     else {
       sb.underlying.append(s, 0, from)
-      var i = from
-      while (i < n) {
+      var i = from // scalafix:ok DisableSyntax.var
+      while (i < n) { // scalafix:ok DisableSyntax.while
         s.charAt(i) match {
           case '&'  => sb.append("&amp;")
           case '<'  => sb.append("&lt;")
@@ -264,13 +264,16 @@ object Syntax {
     *   JSON string, e.g. `{"id": 1,"name": "test"}`
     */
   def makeJson(fields: List[Field]): String = {
-    val sb    = new StringBuilder
+    val sb = new StringBuilder
     sb.append('{')
-    var first = true
-    fields.foreach { field =>
-      if (!first) sb.append(',')
-      first = false
-      appendJsonField(sb, field)
+    fields match {
+      case head :: tail =>
+        appendJsonField(sb, head)
+        tail.foreach { field =>
+          sb.append(',')
+          appendJsonField(sb, field)
+        }
+      case Nil          => ()
     }
     sb.append('}')
     sb.toString
@@ -295,22 +298,28 @@ object Syntax {
 
   private def appendJsonObject(sb: StringBuilder, fields: List[Field]): Unit = {
     sb.append('{')
-    var first = true
-    fields.foreach { field =>
-      if (!first) sb.append(',')
-      first = false
-      appendJsonField(sb, field)
+    fields match {
+      case head :: tail =>
+        appendJsonField(sb, head)
+        tail.foreach { field =>
+          sb.append(',')
+          appendJsonField(sb, field)
+        }
+      case Nil          => ()
     }
     sb.append('}')
   }
 
   private def appendJsonArray(sb: StringBuilder, vals: List[FieldVal]): Unit = {
     sb.append('[')
-    var first = true
-    vals.foreach { v =>
-      if (!first) sb.append(',')
-      first = false
-      appendJsonValue(sb, v)
+    vals match {
+      case head :: tail =>
+        appendJsonValue(sb, head)
+        tail.foreach { v =>
+          sb.append(',')
+          appendJsonValue(sb, v)
+        }
+      case Nil          => ()
     }
     sb.append(']')
   }

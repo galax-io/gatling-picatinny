@@ -1,5 +1,7 @@
 package org.galaxio.gatling.feeders.faker
 
+import scala.annotation.tailrec
+
 /** A lazy, composable description of how to produce a value.
   *
   * `Generator` is intentionally small: it gives load-test code the useful functional operations (`map`, `flatMap`, `zip`)
@@ -31,9 +33,11 @@ final class Generator[+A] private (private val run: () => A) {
     */
   def filter(predicate: A => Boolean): Generator[A] =
     Generator.delay {
-      var value = sample()
-      while (!predicate(value)) value = sample()
-      value
+      @tailrec def next(): A = {
+        val value = sample()
+        if (predicate(value)) value else next()
+      }
+      next()
     }
 
   def withFilter(predicate: A => Boolean): Generator[A] = filter(predicate)

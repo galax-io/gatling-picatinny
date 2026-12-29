@@ -24,8 +24,8 @@ private[gatling] object GovIdGenerators {
 
   private def digitsToString(digits: Array[Int]): String = {
     val sb = new java.lang.StringBuilder(digits.length)
-    var i  = 0
-    while (i < digits.length) {
+    var i  = 0 // scalafix:ok DisableSyntax.var
+    while (i < digits.length) { // scalafix:ok DisableSyntax.while
       sb.append(('0' + digits(i)).toChar)
       i += 1
     }
@@ -50,13 +50,10 @@ private[gatling] object GovIdGenerators {
     }
 
     // Luhn: double every second digit from the left of the body; the check digit makes the total ≡ 0 (mod 10).
-    var sum        = 0
-    var i          = 0
-    while (i < body.length) {
-      val d = body.charAt(i).asDigit
-      sum += (if (i % 2 == 0) { val doubled = d * 2; if (doubled > 9) doubled - 9 else doubled }
-              else d)
-      i += 1
+    val sum        = (0 until body.length).foldLeft(0) { (acc, i) =>
+      val digit   = body.charAt(i).asDigit
+      val doubled = if (i % 2 == 0) digit * 2 else digit
+      acc + (if (doubled > 9) doubled - 9 else doubled)
     }
     val controlNum = (10 - sum % 10) % 10
     s"$body$controlNum"
@@ -96,21 +93,21 @@ private[gatling] object GovIdGenerators {
   /** Natural-person ITN (ИНН физлица) = 12 digits with TWO control digits. */
   def natITN(): String = {
     val d    = new Array[Int](12)
-    var i    = 0
-    while (i < 10) {
+    var i    = 0 // scalafix:ok DisableSyntax.var
+    while (i < 10) { // scalafix:ok DisableSyntax.while
       d(i) = nextValue(0, 10)
       i += 1
     }
-    var sum1 = 0
+    var sum1 = 0 // scalafix:ok DisableSyntax.var
     i = 0
-    while (i < 10) {
+    while (i < 10) { // scalafix:ok DisableSyntax.while
       sum1 += d(i) * NatInnFactors1(i)
       i += 1
     }
     d(10) = sum1 % 11 % 10
-    var sum2 = 0
+    var sum2 = 0 // scalafix:ok DisableSyntax.var
     i = 0
-    while (i < 11) {
+    while (i < 11) { // scalafix:ok DisableSyntax.while
       sum2 += d(i) * NatInnFactors2(i)
       i += 1
     }
@@ -121,14 +118,14 @@ private[gatling] object GovIdGenerators {
   /** Legal-entity ITN (ИНН юрлица) = 10 digits with ONE control digit. */
   def jurITN(): String = {
     val d   = new Array[Int](10)
-    var i   = 0
-    while (i < 9) {
+    var i   = 0 // scalafix:ok DisableSyntax.var
+    while (i < 9) { // scalafix:ok DisableSyntax.while
       d(i) = nextValue(0, 10)
       i += 1
     }
-    var sum = 0
+    var sum = 0 // scalafix:ok DisableSyntax.var
     i = 0
-    while (i < 9) {
+    while (i < 9) { // scalafix:ok DisableSyntax.while
       sum += d(i) * JurInnFactors(i)
       i += 1
     }
@@ -138,14 +135,14 @@ private[gatling] object GovIdGenerators {
 
   def snils(): String = {
     val d       = new Array[Int](9)
-    var i       = 0
-    while (i < 9) {
+    var i       = 0 // scalafix:ok DisableSyntax.var
+    while (i < 9) { // scalafix:ok DisableSyntax.while
       d(i) = nextValue(0, 10)
       i += 1
     }
-    var sum     = 0
+    var sum     = 0 // scalafix:ok DisableSyntax.var
     i = 0
-    while (i < 9) {
+    while (i < 9) {         // scalafix:ok DisableSyntax.while
       sum += d(i) * (9 - i) // first digit ×9 .. ninth digit ×1
       i += 1
     }

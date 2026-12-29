@@ -89,7 +89,7 @@ jobs:
               runtime="true"
               workflow_scripts="true"
             else
-              if has_changes src/ integration/ examples/ project/ scripts/ ':(top,glob)*.sbt' .scalafmt.conf .scalafix.conf .sbtopts .github/workflows/ci.yml .github/actions/sbt-setup/; then
+              if has_changes src/ integration/ examples/ project/ scripts/ ':(top,glob)*.sbt' .scalafmt.conf .scalafix.conf .scalafix-test.conf .sbtopts .github/workflows/ci.yml .github/actions/sbt-setup/; then
                 runtime="true"
               fi
               if has_changes scripts/ .github/workflows/sbt-upgrade-parity.yml .github/workflows/ci.yml; then

@@ -36,13 +36,7 @@ object SeparatedValuesFeeder {
       s"SeparatedValuesFeeder('$paramName'): source string produced no records after splitting by '$separator'. " +
         "Check that the source string is not empty and contains the expected separator.",
     )
-    val buf   = new ArrayBuffer[Record[String]](parts.length)
-    var i     = 0
-    while (i < parts.length) {
-      buf += Map(paramName -> parts(i).trim)
-      i += 1
-    }
-    buf.toVector
+    parts.iterator.map(part => Map(paramName -> part.trim)).toVector
   }
 
   /** Creates a feeder with separated values from the source Sequence
@@ -66,12 +60,7 @@ object SeparatedValuesFeeder {
   def apply(paramName: String, source: Seq[String], separator: Char): IndexedSeq[Record[String]] = {
     val buf = ArrayBuffer.empty[Record[String]]
     source.foreach { s =>
-      val parts = s.split(separator)
-      var i     = 0
-      while (i < parts.length) {
-        buf += Map(paramName -> parts(i).trim)
-        i += 1
-      }
+      s.split(separator).foreach(part => buf += Map(paramName -> part.trim))
     }
     require(
       buf.nonEmpty,
@@ -113,13 +102,8 @@ object SeparatedValuesFeeder {
     val buf = ArrayBuffer.empty[Record[String]]
     source.foreach { m =>
       m.foreach { case (k, v) =>
-        val key   = paramPrefix.fold(k)(pfx => s"${pfx}_$k")
-        val parts = String.valueOf(v).split(separator)
-        var i     = 0
-        while (i < parts.length) {
-          buf += Map(key -> parts(i).trim) // trim for parity with the String/Seq[String] overloads
-          i += 1
-        }
+        val key = paramPrefix.fold(k)(pfx => s"${pfx}_$k")
+        String.valueOf(v).split(separator).foreach(part => buf += Map(key -> part.trim))
       }
     }
     require(
