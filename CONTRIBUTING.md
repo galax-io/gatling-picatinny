@@ -48,7 +48,7 @@ Turn the hooks on once per clone: `brew install lefthook sbt ktlint shfmt ruff`,
 - Keep changes focused and clearly described.
 - Link related issues (for example `Fixes #123`).
 - Include a short test plan.
-- Match existing code style.
+- Match existing code style (see [CODESTYLE.md](CODESTYLE.md)).
 
 ## Conduct
 

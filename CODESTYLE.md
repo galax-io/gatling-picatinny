@@ -19,8 +19,8 @@ def cheapestInStock(products: Seq[Product]): Option[Product] =
 // ❌ "tokn" compiles, and `token` means nothing when auth is "anonymous"
 def header(auth: String, token: String): Map[String, String]
 
-// ✅ the compiler warns about a forgotten case
-sealed trait Auth
+// ✅ the compiler errors on a forgotten case (no catch-all `_ =>`)
+sealed trait Auth extends Product with Serializable
 object Auth {
   case object Anonymous                 extends Auth
   final case class Token(value: String) extends Auth
@@ -32,6 +32,8 @@ def header(auth: Auth): Map[String, String] =
     case Auth.Token(value) => Map("Authorization" -> s"Bearer $value")
   }
 ```
+
+Do not add `case _ =>` on a `sealed` ADT — it silences `-Xlint` exhaustiveness checks under `-Werror`. Extend `Product with Serializable` in Scala 2.13 when LUB inference would otherwise widen collections or branches.
 
 ## Errors are values, exceptions stop at the edge
 
@@ -50,6 +52,8 @@ def parsePort(raw: String): Either[String, Int] =
   raw.toIntOption.filter(port => port > 0 && port < 65536).toRight(s"bad port: $raw")
 ```
 
+At Gatling boundaries, wrap throwing driver calls with `safely("context") { ... }` so exceptions become `Validation[T]` `Failure`s.
+
 ## One generator is `map`, several are `for`
 
 ```scala
@@ -66,6 +70,8 @@ for {
   amount <- session("amount").validate[Int]
 } yield Order(id, amount)
 ```
+
+Keep one monad per `for` (lift `Option`/`Try`/`Either` into `Validation` explicitly) and keep `yield` pure. Do not put refutable patterns (`Some(x) <-`, `(a, b) <-`) left of `<-` on `Validation` or `Either`: Gatling's `Validation` has no `withFilter`.
 
 ## The invalid cannot be built
 
@@ -96,11 +102,14 @@ val ids                = results.collect { case Right(id) => id }
 val (errors, accepted) = results.partitionMap(identity)
 ```
 
-## No `.get`, no `.head`
+Use immutable collections in main code (`scala.collection.mutable` is banned by `.scalafix.conf`). For zero-allocation loops or retries, write a local `@tailrec` function with immutable parameters.
+
+## No `.get`, no `.head`, no refutable `val` patterns
 
 ```scala
 // ❌
 if (reply.isDefined) handle(reply.get) else retry()
+val Some(message) = reply
 
 // ✅
 reply match {
@@ -109,7 +118,7 @@ reply match {
 }
 ```
 
-`fold` on an `Option` only where it reads at once.
+`fold` or `foreach` on an `Option` only where it reads at once. `val Some(x) = ...` and `val h :: t = ...` are banned by `DisableSyntax.noValPatterns`.
 
 ## A function is a value, not an underscore
 
@@ -140,10 +149,61 @@ object Shop {
 val buyer = scenario("Buyer").exec(Shop.login, Shop.search)
 ```
 
+## `Validation`, `Expression`, and `Session` in Gatling
+
+- `Validation[T]` is fail-fast: `flatMap` and `for` stop at the first `Failure`. Collect failures explicitly only when all independent arguments should be reported at once.
+- Accept `Expression[T]` (`Session => Validation[T]`) for dynamic DSL parameters, and evaluate each expression lazily and at most once per action run.
+- `Session` is immutable: never discard the returned `Session`, batch writes with `setAll`, prefer `session("key").validate[T]` over `attributes("key").asInstanceOf[T]`, and never store mutable objects inside `Session` attributes.
+
+```scala
+// ❌ loses the update and mutates in place
+session.set("a", 1)
+val nextSession = maybeId.fold(session)(id => session.set("id", id)).set("ok", true)
+
+// ✅
+val nextSession = maybeId.fold(session.set("ok", true))(id => session.setAll("id" -> id, "ok" -> true))
+```
+
+## `Action`, `Check`, and DSL builders
+
+```scala
+// ❌ mixes expression resolution and I/O; drops next ! on failure
+override def execute(session: Session): Unit =
+  commandFactory(session).foreach { cmd => send(cmd); next ! session }
+
+// ✅ pure resolution, thin shell, virtual user always advances
+private[redis] def resolve(session: Session): Validation[Cmd] =
+  for {
+    key <- keyExpr(session)
+    arg <- argExpr(session)
+  } yield Cmd(key, arg)
+
+override def execute(session: Session): Unit =
+  resolve(session) match {
+    case Success(cmd) =>
+      val start = clock.nowMillis
+      dispatch(cmd, session, start)
+    case Failure(msg) =>
+      crashAndAdvance(session, msg)
+  }
+```
+
+- **Always advance the virtual user:** every path (`Success`, `Failure`, caught exception, async callback) must call `next ! updatedSession` (or `next ! session.markAsFailed`).
+- Use `ctx.coreComponents.clock.nowMillis` instead of `System.currentTimeMillis()`.
+- Model stateful actors with immutable `become(...)` transitions (see `TransactionsActor`).
+- In `Check` extractors, keep all three outcomes distinct: `Success(Some(v))`, `Success(None)` (required for `.optional` / `.notExists`), and `Failure(msg)`. Always forward `updatedSession` returned by `Check.check`.
+- Keep DSL builders immutable (`final case class` + `.copy(...)`), and never pin the head of a `LazyList` in a `val` inside a `Feeder`.
+
+## Controlled mutability
+
+- **Strictly immutable:** public APIs, DSL builders, domain/config ADTs, setup-time code, and anything stored in `Session`.
+- **Allowed only where justified:** local `StringBuilder` driven by `@tailrec` on verified hot paths (`Syntax`, `Faker`, `GovIdGenerators`), JVM/driver interop (`java.sql.*`, Netty `ByteBuf`), and thread-safe shared protocol state (`ConcurrentLinkedQueue`, `Atomic*`).
+- Always encapsulate mutable buffers locally and return an immutable value; shared state must be demonstrably thread-safe.
+
 ## Do not overdo it
 
 - No type for a single branch.
-- A `var` or `while` is fine where it is the plainest form: state private to an actor, a hot path inside a pure function.
+- Prefer `@tailrec` over `var` or `while`; keep a `var` or `while` only where it is genuinely the plainest form, with a `// Justification:` line above `// scalafix:ok`.
 - No cats or ZIO for a couple of places.
 
 ## Also
@@ -154,6 +214,6 @@ val buyer = scenario("Buyer").exec(Shop.login, Shop.search)
 
 ## Enforcement
 
-CI runs Scalafix. In main code (`.scalafix.conf`) it bans `var`, `while`, `return`, casts and type tests, finalizers, XML literals, `== null` and `!= null`, `Thread.sleep` and `println(`. In test code (`.scalafix-test.conf`) `var` and `while` are allowed. In both it checks import order, unused imports, privates and locals, and declared types of public members. `sbt scalafixAll scalafmtAll` applies the fixes. The other rules here, such as no `.get` and no `catch Throwable`, are for review.
+CI runs Scalafix. In main code (`.scalafix.conf`) it bans `var`, `while`, `val` patterns, `scala.collection.mutable`, `return`, casts and type tests, finalizers, XML literals, `== null` and `!= null`, `Thread.sleep`, and `println(`. In test code (`.scalafix-test.conf`) `var`, `while`, and `scala.collection.mutable` are allowed. In both it runs `NoAutoTupling`, checks import order and removes unused imports (`OrganizeImports.removeUnused = true`, `RemoveUnused.imports = false`), flags unused privates and locals, and checks declared types of public members. `sbt scalafixAll scalafmtAll` applies the fixes. The other rules here, such as no `.get`, no `catch Throwable`, and Gatling `Action`/`Session`/`Check` invariants, are for review.
 
-A suppression is `// scalafix:ok <Rule>` on the line, where a Java or Gatling signature leaves no other way, or where a `var` or `while` is the plainest form.
+A suppression is a bare `// scalafix:ok <Rule>` on the line with a preceding `// Justification:` line, only where a Java or Gatling signature leaves no other way or where justified mutability is unavoidable.

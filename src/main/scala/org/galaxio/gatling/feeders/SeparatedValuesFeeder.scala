@@ -3,8 +3,6 @@ package org.galaxio.gatling.feeders
 import io.gatling.core.Predef._
 import io.gatling.core.feeder.{FeederBuilderBase, _}
 
-import scala.collection.mutable.ArrayBuffer
-
 object SeparatedValuesFeeder {
 
   private val CommaSeparator: Char      = ','
@@ -58,16 +56,16 @@ object SeparatedValuesFeeder {
     *   }}}
     */
   def apply(paramName: String, source: Seq[String], separator: Char): IndexedSeq[Record[String]] = {
-    val buf = ArrayBuffer.empty[Record[String]]
-    source.foreach { s =>
-      s.split(separator).foreach(part => buf += Map(paramName -> part.trim))
-    }
+    val records = for {
+      s    <- source.toVector
+      part <- s.split(separator)
+    } yield Map(paramName -> part.trim)
     require(
-      buf.nonEmpty,
+      records.nonEmpty,
       s"SeparatedValuesFeeder('$paramName'): source sequence is empty or produced no records after splitting by '$separator'. " +
         "Check that the source sequence contains at least one non-empty element.",
     )
-    buf.toVector
+    records
   }
 
   /** Creates a feeder with separated values from the source Seq[Map[String, String] ]
@@ -99,20 +97,19 @@ object SeparatedValuesFeeder {
     *   }}}
     */
   def apply(paramPrefix: Option[String], source: Seq[Map[String, Any]], separator: Char): IndexedSeq[Record[String]] = {
-    val buf = ArrayBuffer.empty[Record[String]]
-    source.foreach { m =>
-      m.foreach { case (k, v) =>
-        val key = paramPrefix.fold(k)(pfx => s"${pfx}_$k")
-        String.valueOf(v).split(separator).foreach(part => buf += Map(key -> part.trim))
-      }
-    }
+    val records = for {
+      m      <- source.toVector
+      (k, v) <- m.iterator
+      key     = paramPrefix.fold(k)(pfx => s"${pfx}_$k")
+      part   <- String.valueOf(v).split(separator)
+    } yield Map(key -> part.trim)
     require(
-      buf.nonEmpty,
+      records.nonEmpty,
       s"SeparatedValuesFeeder(prefix=${paramPrefix.getOrElse("none")}): " +
         s"source map sequence is empty or produced no records after splitting by '$separator'. " +
         "Check that the source contains at least one non-empty map entry.",
     )
-    buf.toVector
+    records
   }
 
   def csv(paramName: String, source: String): FeederBuilderBase[String] = apply(paramName, source, CommaSeparator)

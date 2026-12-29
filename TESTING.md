@@ -239,7 +239,7 @@ in `build.sbt`.
 | Gate | Local check | Local fix | Escape hatch |
 |------|------------|-----------|--------------|
 | Format | `sbt scalafmtCheckAll scalafmtSbtCheck` | `sbt scalafmtAll scalafmtSbt` | none |
-| Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | `// scalafix:ok <Rule>` on the offending line, or a bare `// scalafix:off <Rule>` … `// scalafix:on <Rule>` block, ALWAYS with a `// Justification:` line; for `DisableSyntax.var` and `DisableSyntax.while` the directive is enough |
+| Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | `// scalafix:ok <Rule>` on the offending line, or a bare `// scalafix:off <Rule>` … `// scalafix:on <Rule>` block, ALWAYS with a `// Justification:` line |
 | Binary compatibility (ADVISORY, #274) | `sbt mimaReportBinaryIssues \|\| true` — the `\|\| true` is required: `mimaReportBinaryIssues` alone exits non-zero on findings (its sibling `mimaFindBinaryIssues` is a silent internal task that returns problems as a value without printing them — do not use it directly, it looks clean even when it is not); CI annotates PRs with `::warning::` and stays green | restore the API, or acknowledge an intentional break | `mimaBinaryIssueFilters` entry in `build.sbt` + justification comment + constitution-II version bump; reviewing outstanding warnings is a mandatory release-checklist step (AGENTS.md) |
 | Compiler diagnostics (#275) | `sbt compile Test/compile integration/Test/compile` — `-Xlint:_,-infer-any` + `-Wunused` + `-Wdead-code` under `-Werror`, always on | fix the diagnostic | per-site `@nowarn("cat=…"/"msg=…")` + justification comment — never a category-wide downgrade; documented category exclusions live in the `build.sbt` flag comment (currently: `infer-any` — heterogeneous feeder records are the domain type) |
 | Dependency hygiene (REPORT-ONLY, #276) | `sbt --batch --addPluginSbtFile=project/hygiene/plugins.sbt undeclaredCompileDependencies unusedCompileDependencies` — **sbt 1 only** (see "Supported sbt majors and per-major gate availability" above); never CI-gated; run manually before each release (AGENTS.md, Release). `--batch` is mandatory: without it a non-TTY run is SIGKILLed after "done compiling" and looks like a hang | declare the dependency in `project/Dependencies.scala` or remove it | accepted findings carry a justified `…DependenciesFilter` entry in `project/hygiene/HygieneFilters.scala` (macro artifacts, umbrella version pins, codegen-time deps) |
@@ -254,12 +254,17 @@ as `sbt "Test/scalafix --no-cache <Rule>"` (CI always runs cold-cache). Note: `s
 and `scalafix:ok` directives take a BARE rule list — prose on the directive line voids it; put
 the justification on its own comment line.
 
-Lint rules (`.scalafix.conf`): `DisableSyntax` (no `return`, no `asInstanceOf`/`isInstanceOf`
-outside justified guarded extraction, no `finalize`, no XML literals, no null comparisons —
-wrap in `Option(...)`, no `Thread.sleep` synchronization — latch or bounded probe, no
-`println` — use the logger, no `var` or `while` in main code; tests may use them, `.scalafix-test.conf`), `ProcedureSyntax`, `RemoveUnused` (needs the `-Wunused` flags in
-`build.sbt`), `OrganizeImports` (deterministic layout), `NoValInForComprehension`,
-`RedundantSyntax`, `ExplicitResultTypes` (public members carry explicit types).
+Lint rules (`.scalafix.conf` for `Compile`, `.scalafix-test.conf` for `Test`; style guide in
+`CODESTYLE.md`): `DisableSyntax` (no `return`, no `asInstanceOf`/`isInstanceOf` outside
+justified guarded extraction, no `finalize`, no XML literals, no refutable `val` patterns,
+no null comparisons — wrap in `Option(...)`, no `Thread.sleep` synchronization — latch or
+bounded probe, no `println` — use the logger; and on `Compile` only: no `var`, no `while`
+loops, no `scala.collection.mutable`), `ProcedureSyntax`, `RemoveUnused` (needs the
+`-Wunused` flags in `build.sbt`; `RemoveUnused.imports = false` because `OrganizeImports`
+handles unused imports), `OrganizeImports` (deterministic layout, `removeUnused = true`),
+`NoValInForComprehension`, `NoAutoTupling`, `RedundantSyntax`, `ExplicitResultTypes`
+(public members carry explicit types). `Test` scopes relax only `noVars`, `noWhileLoops`,
+and `mutableCollection` so test harnesses and frozen parity snapshots remain untouched.
 `LeakingImplicitClassVal` is deliberately NOT enabled — its auto-fix would privatize published
 implicit-class accessors (binary break; see the note in `.scalafix.conf`).
 

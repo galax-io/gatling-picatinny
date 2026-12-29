@@ -3,6 +3,8 @@ package org.galaxio.gatling.feeders.faker
 import org.galaxio.gatling.utils.RandomDataGenerators.{digitString, lettersString, nextValue}
 import org.galaxio.gatling.utils._
 
+import scala.annotation.tailrec
+
 /** Hand-rolled government / financial identifier generators with valid control digits (Russian INN, OGRN, OGRNIP, SNILS, KPP,
   * passport, and the Luhn-checked credit-card PAN).
   *
@@ -23,13 +25,34 @@ private[gatling] object GovIdGenerators {
   }
 
   private def digitsToString(digits: Array[Int]): String = {
-    val sb = new java.lang.StringBuilder(digits.length)
-    var i  = 0 // scalafix:ok DisableSyntax.var
-    while (i < digits.length) { // scalafix:ok DisableSyntax.while
-      sb.append(('0' + digits(i)).toChar)
-      i += 1
-    }
+    val sb                 = new java.lang.StringBuilder(digits.length)
+    @tailrec
+    def loop(i: Int): Unit =
+      if (i < digits.length) {
+        sb.append(('0' + digits(i)).toChar)
+        loop(i + 1)
+      }
+    loop(0)
     sb.toString
+  }
+
+  private def randomDigits(size: Int, fillCount: Int): Array[Int] = {
+    val digits             = new Array[Int](size)
+    @tailrec
+    def loop(i: Int): Unit =
+      if (i < fillCount) {
+        digits(i) = nextValue(0, 10)
+        loop(i + 1)
+      }
+    loop(0)
+    digits
+  }
+
+  private def weightedSum(digits: Array[Int], factors: Array[Int], count: Int): Int = {
+    @tailrec
+    def loop(i: Int, acc: Int): Int =
+      if (i < count) loop(i + 1, acc + digits(i) * factors(i)) else acc
+    loop(0, 0)
   }
 
   private def getRandomElement(items: List[Int], intLength: Int): Int = items match {
@@ -49,13 +72,19 @@ private[gatling] object GovIdGenerators {
       case bs  => s"${getRandomElement(bs, 6)}$idNum"
     }
 
-    // Luhn: double every second digit from the left of the body; the check digit makes the total ≡ 0 (mod 10).
-    val sum        = (0 until body.length).foldLeft(0) { (acc, i) =>
-      val digit   = body.charAt(i).asDigit
-      val doubled = if (i % 2 == 0) digit * 2 else digit
-      acc + (if (doubled > 9) doubled - 9 else doubled)
-    }
-    val controlNum = (10 - sum % 10) % 10
+    @tailrec
+    def luhnSum(i: Int, acc: Int): Int =
+      if (i < body.length) {
+        val d     = body.charAt(i).asDigit
+        val delta =
+          if (i % 2 == 0) {
+            val doubled = d * 2
+            if (doubled > 9) doubled - 9 else doubled
+          } else d
+        luhnSum(i + 1, acc + delta)
+      } else acc
+
+    val controlNum = (10 - luhnSum(0, 0) % 10) % 10
     s"$body$controlNum"
   }
 
@@ -92,62 +121,25 @@ private[gatling] object GovIdGenerators {
 
   /** Natural-person ITN (ИНН физлица) = 12 digits with TWO control digits. */
   def natITN(): String = {
-    val d    = new Array[Int](12)
-    var i    = 0 // scalafix:ok DisableSyntax.var
-    while (i < 10) { // scalafix:ok DisableSyntax.while
-      d(i) = nextValue(0, 10)
-      i += 1
-    }
-    var sum1 = 0 // scalafix:ok DisableSyntax.var
-    i = 0
-    while (i < 10) { // scalafix:ok DisableSyntax.while
-      sum1 += d(i) * NatInnFactors1(i)
-      i += 1
-    }
-    d(10) = sum1 % 11 % 10
-    var sum2 = 0 // scalafix:ok DisableSyntax.var
-    i = 0
-    while (i < 11) { // scalafix:ok DisableSyntax.while
-      sum2 += d(i) * NatInnFactors2(i)
-      i += 1
-    }
-    d(11) = sum2 % 11 % 10
+    val d = randomDigits(12, 10)
+    d(10) = weightedSum(d, NatInnFactors1, 10) % 11 % 10
+    d(11) = weightedSum(d, NatInnFactors2, 11) % 11 % 10
     digitsToString(d)
   }
 
   /** Legal-entity ITN (ИНН юрлица) = 10 digits with ONE control digit. */
   def jurITN(): String = {
-    val d   = new Array[Int](10)
-    var i   = 0 // scalafix:ok DisableSyntax.var
-    while (i < 9) { // scalafix:ok DisableSyntax.while
-      d(i) = nextValue(0, 10)
-      i += 1
-    }
-    var sum = 0 // scalafix:ok DisableSyntax.var
-    i = 0
-    while (i < 9) { // scalafix:ok DisableSyntax.while
-      sum += d(i) * JurInnFactors(i)
-      i += 1
-    }
-    d(9) = sum % 11 % 10
+    val d = randomDigits(10, 9)
+    d(9) = weightedSum(d, JurInnFactors, 9) % 11 % 10
     digitsToString(d)
   }
 
   def snils(): String = {
-    val d       = new Array[Int](9)
-    var i       = 0 // scalafix:ok DisableSyntax.var
-    while (i < 9) { // scalafix:ok DisableSyntax.while
-      d(i) = nextValue(0, 10)
-      i += 1
-    }
-    var sum     = 0 // scalafix:ok DisableSyntax.var
-    i = 0
-    while (i < 9) {         // scalafix:ok DisableSyntax.while
-      sum += d(i) * (9 - i) // first digit ×9 .. ninth digit ×1
-      i += 1
-    }
-    // control = sum mod 101; 100 is written as "00" (101 cannot occur after the mod).
-    val control = sum % 101 match {
+    val d                               = randomDigits(9, 9)
+    @tailrec
+    def snilsSum(i: Int, acc: Int): Int =
+      if (i < 9) snilsSum(i + 1, acc + d(i) * (9 - i)) else acc
+    val control                         = snilsSum(0, 0) % 101 match {
       case 100 => 0
       case c   => c
     }

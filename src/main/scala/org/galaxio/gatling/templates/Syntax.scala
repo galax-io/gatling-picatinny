@@ -1,5 +1,7 @@
 package org.galaxio.gatling.templates
 
+import scala.annotation.tailrec
+
 /** DSL for building JSON and XML request bodies with Gatling EL expression support.
   *
   * {{{
@@ -156,18 +158,20 @@ object Syntax {
 
   /** Index of the first character needing a JSON escape, or `s.length` when there is none. */
   private def jsonEscapeStart(s: String): Int = {
-    val n = s.length
-    var i = 0 // scalafix:ok DisableSyntax.var
-    while (i < n && !jsonNeedsEscape(s.charAt(i))) i += 1 // scalafix:ok DisableSyntax.while
-    i
+    val n                 = s.length
+    @tailrec
+    def loop(i: Int): Int =
+      if (i < n && !jsonNeedsEscape(s.charAt(i))) loop(i + 1) else i
+    loop(0)
   }
 
   /** Index of the first character needing an XML escape, or `s.length` when there is none. */
   private def xmlEscapeStart(s: String): Int = {
-    val n = s.length
-    var i = 0 // scalafix:ok DisableSyntax.var
-    while (i < n && !xmlNeedsEscape(s.charAt(i))) i += 1 // scalafix:ok DisableSyntax.while
-    i
+    val n                 = s.length
+    @tailrec
+    def loop(i: Int): Int =
+      if (i < n && !xmlNeedsEscape(s.charAt(i))) loop(i + 1) else i
+    loop(0)
   }
 
   /** Append `s` JSON-escaped directly into `sb`, starting the per-character work at `from`.
@@ -183,25 +187,24 @@ object Syntax {
     if (from >= n) { sb.append(s); () }
     else {
       sb.underlying.append(s, 0, from)
-      var i = from // scalafix:ok DisableSyntax.var
-      while (i < n) { // scalafix:ok DisableSyntax.while
-        s.charAt(i) match {
-          case '"'          => sb.append("\\\"")
-          case '\\'         => sb.append("\\\\")
-          case '\n'         => sb.append("\\n")
-          case '\r'         => sb.append("\\r")
-          case '\t'         => sb.append("\\t")
-          case '\b'         => sb.append("\\b")
-          case '\f'         => sb.append("\\f")
-          // Every remaining escapable character is a C0 control, so the high byte is always `00`.
-          // Written digit by digit: the interpolated `f"..."` this replaces built a Formatter, a
-          // parsed format string and a String for EVERY control character.
-          case c if c < ' ' =>
-            sb.append("\\u00").append(HexDigits.charAt((c >> 4) & 0xf)).append(HexDigits.charAt(c & 0xf))
-          case c            => sb.append(c)
+      @tailrec
+      def loop(i: Int): Unit =
+        if (i < n) {
+          s.charAt(i) match {
+            case '"'          => sb.append("\\\"")
+            case '\\'         => sb.append("\\\\")
+            case '\n'         => sb.append("\\n")
+            case '\r'         => sb.append("\\r")
+            case '\t'         => sb.append("\\t")
+            case '\b'         => sb.append("\\b")
+            case '\f'         => sb.append("\\f")
+            case c if c < ' ' =>
+              sb.append("\\u00").append(HexDigits.charAt((c >> 4) & 0xf)).append(HexDigits.charAt(c & 0xf))
+            case c            => sb.append(c)
+          }
+          loop(i + 1)
         }
-        i += 1
-      }
+      loop(from)
     }
   }
 
@@ -214,18 +217,20 @@ object Syntax {
     if (from >= n) { sb.append(s); () }
     else {
       sb.underlying.append(s, 0, from)
-      var i = from // scalafix:ok DisableSyntax.var
-      while (i < n) { // scalafix:ok DisableSyntax.while
-        s.charAt(i) match {
-          case '&'  => sb.append("&amp;")
-          case '<'  => sb.append("&lt;")
-          case '>'  => sb.append("&gt;")
-          case '"'  => sb.append("&quot;")
-          case '\'' => sb.append("&apos;")
-          case c    => sb.append(c)
+      @tailrec
+      def loop(i: Int): Unit =
+        if (i < n) {
+          s.charAt(i) match {
+            case '&'  => sb.append("&amp;")
+            case '<'  => sb.append("&lt;")
+            case '>'  => sb.append("&gt;")
+            case '"'  => sb.append("&quot;")
+            case '\'' => sb.append("&apos;")
+            case c    => sb.append(c)
+          }
+          loop(i + 1)
         }
-        i += 1
-      }
+      loop(from)
     }
   }
 
@@ -265,17 +270,7 @@ object Syntax {
     */
   def makeJson(fields: List[Field]): String = {
     val sb = new StringBuilder
-    sb.append('{')
-    fields match {
-      case head :: tail =>
-        appendJsonField(sb, head)
-        tail.foreach { field =>
-          sb.append(',')
-          appendJsonField(sb, field)
-        }
-      case Nil          => ()
-    }
-    sb.append('}')
+    appendJsonObject(sb, fields)
     sb.toString
   }
 
