@@ -1954,17 +1954,6 @@ class GeneratedFeederSpec extends AnyWordSpec with Matchers with ScalaCheckDrive
     }
   }
 
-  "FakerBenchmark hot-path methods" should {
-    "produce validly-shaped values" in {
-      val bench  = new FakerBenchmark
-      bench.fakerLoremWordsSample().split(" ") should have length 50
-      val narrow = bench.fakerNarrowLongSample()
-      narrow should (be >= 0L and be <= 1_000_000L)
-      bench.fakerIpv6Sample().split(":") should have length 8
-      bench.fakerEmailSample() should include("@")
-    }
-  }
-
   private def assertValidCpf(value: String, formatted: Boolean): Unit = {
     withClue(s"CPF $value (formatted=$formatted): ")(noException should be thrownBy new StellaCpf(formatted).assertValid(value))
     if (formatted) value should fullyMatch regex "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}"

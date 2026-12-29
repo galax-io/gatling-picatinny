@@ -161,15 +161,11 @@ with exactly one recorded exception.
 | Reason | `com.github.cb372:sbt-explicit-dependencies` publishes no `_sbt2_3` artifact at any version. Worse, `build.sbt` referenced its keys symbolically, so the build failed to **compile** under sbt 2 with `Not found: undeclaredCompileDependenciesFilter`. The plugin and its five filters therefore moved out of the always-loaded build into `project/hygiene/`, attached on demand with `--addPluginSbtFile` |
 | Revisit condition | `sbt-explicit-dependencies_sbt2_3` appears on Maven Central → fold the plugin and filters back into `build.sbt` and delete this entry |
 
-`Jmh/run` was flagged as a second possible gap (it is also a plugin-contributed config axis) and was
-verified working on both majors on 2026-08-20 — but it **regressed two days later** and was broken
-from `1231a64` (2026-08-22, the sbt cross-build) until #333. The `Provided` rewrite that commit added
-for `org.openjdk.jmh` is invisible to `Jmh / dependencyClasspathAsJars`, which is what a *forked*
-`Jmh / run` actually reads, so the fork started without `jmh-core` and died with
-`ClassNotFoundException: org.openjdk.jmh.Main` before executing anything. Re-verified on both majors
-2026-09-01, with the one-line classpath fix now in `build.sbt`. Still no exemption needed — but note
-the failure mode: the benchmark *generator* phase succeeds and only the forked harness dies, so a
-green-looking build log is not evidence that benchmarks ran.
+JMH benchmarks live in the unaggregated `benchmarks` subproject (`benchmarks/src/main/scala`,
+`publish / skip := true`), so they never touch `root`'s published artifacts, POM, coverage
+denominator, or scalafix scope. Run them natively on both sbt 1 and sbt 2 via
+`sbt "benchmarks/Jmh/run ..."`. This eliminates the sbt 2 `NoClassDefFoundError` caused by
+stripping `*Benchmark*` classes from `root`'s `packageBin` jar.
 
 This is the **only** permitted single-major capability. Any new build plugin must state its
 availability on both majors as part of the change that proposes it; a second undocumented gap is a
@@ -216,9 +212,8 @@ just under the measured value (≤5 points slack). Rules:
 
 - Floors only move **up** — lowering one requires explicit maintainer authorization in the PR.
 - Never satisfy the floor by padding: no low-value tests on generated or benchmark code.
-- Benchmark sources (`*Benchmark*`, `org.galaxio.gatling.jmh`) are excluded from the
-  denominator via the shared exclusion definition in `build.sbt` — the same definition all
-  static-analysis gates use, so every gate sees the same code.
+- Benchmark sources live in the unaggregated `benchmarks` subproject (`benchmarks/src/main/scala`),
+  so they are never part of `root`'s coverage denominator, published jars, POM, or scalafix scope.
 - Record the measured value and date in the `build.sbt` comment on every ratchet.
 
 Current: **75% stmt / 66% branch**. Measured **81.40-81.44% / 75.33-75.49%** on 2026-08-20,
@@ -232,9 +227,8 @@ History: 77.75/68.29 recorded 2026-07-04 (already stale at HEAD by 2026-08-20, i
 
 This section is the **normative** "one place" for every gate: local command, fix flow,
 escape hatch. A gate lands only at zero findings — no
-red-at-birth, no blanket exclusions. Benchmark sources (`*Benchmark*`,
-`org.galaxio.gatling.jmh`) are invisible to every gate via the shared exclusion definition
-in `build.sbt`.
+red-at-birth, no blanket exclusions. Benchmark sources live in the unaggregated `benchmarks`
+subproject (`benchmarks/src/main/scala`).
 
 | Gate | Local check | Local fix | Escape hatch |
 |------|------------|-----------|--------------|
