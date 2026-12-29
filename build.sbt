@@ -66,12 +66,13 @@ lazy val strictScalacOptions = Seq(
 // `ThisBuild / scalacOptions` — a plugin doing `scalacOptions ++=` at project scope would silently
 // win over a delegated value.
 lazy val commonSettings = Seq(
-  scalaVersion      := "2.13.18",
+  scalaVersion          := "2.13.18",
   // Scalafix lint gate (#273): semantic rules need SemanticDB; RemoveUnused feeds on -Wunused.
-  semanticdbEnabled := true,
-  semanticdbVersion := scalafixSemanticdb.revision,
+  semanticdbEnabled     := true,
+  semanticdbVersion     := scalafixSemanticdb.revision,
+  Test / scalafixConfig := Some((ThisBuild / baseDirectory).value / ".scalafix-test.conf"),
   javacOptions ++= Seq("--release", "17"),
-  scalacOptions     := strictScalacOptions,
+  scalacOptions         := strictScalacOptions,
 )
 
 lazy val root = (project in file("."))

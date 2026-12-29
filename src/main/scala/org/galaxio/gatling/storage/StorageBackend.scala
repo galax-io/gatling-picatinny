@@ -171,10 +171,11 @@ final case class JdbcStorageBackend(
     ensureTable(conn)
     Using.resource(conn.createStatement()) { stmt =>
       Using.resource(stmt.executeQuery(s"SELECT record_data FROM $tableName ORDER BY id")) { rs =>
-        val builder = Seq.newBuilder[Record[Any]]
-        while (rs.next())
-          builder += parse(rs.getString("record_data")).extract[Map[String, Any]]
-        builder.result()
+        Iterator
+          .continually(rs)
+          .takeWhile(_.next())
+          .map(row => parse(row.getString("record_data")).extract[Map[String, Any]])
+          .toList
       }
     }
   }

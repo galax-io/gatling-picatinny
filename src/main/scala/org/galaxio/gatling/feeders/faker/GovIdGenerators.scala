@@ -15,6 +15,7 @@ private[gatling] object GovIdGenerators {
   private val NatInnFactors1: Array[Int] = Array(7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
   private val NatInnFactors2: Array[Int] = Array(3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
   private val JurInnFactors: Array[Int]  = Array(2, 4, 10, 3, 5, 9, 4, 6, 8)
+  private val SnilsFactors: Array[Int]   = Array.range(9, 0, -1)
 
   /** Left-pad a non-negative int with zeros to `width` (cheap replacement for `String.format("%0Nd")`). */
   private def zeroPad(value: Int, width: Int): String = {
@@ -24,11 +25,7 @@ private[gatling] object GovIdGenerators {
 
   private def digitsToString(digits: Array[Int]): String = {
     val sb = new java.lang.StringBuilder(digits.length)
-    var i  = 0
-    while (i < digits.length) {
-      sb.append(('0' + digits(i)).toChar)
-      i += 1
-    }
+    digits.foreach(digit => sb.append(('0' + digit).toChar))
     sb.toString
   }
 
@@ -50,13 +47,10 @@ private[gatling] object GovIdGenerators {
     }
 
     // Luhn: double every second digit from the left of the body; the check digit makes the total ≡ 0 (mod 10).
-    var sum        = 0
-    var i          = 0
-    while (i < body.length) {
-      val d = body.charAt(i).asDigit
-      sum += (if (i % 2 == 0) { val doubled = d * 2; if (doubled > 9) doubled - 9 else doubled }
-              else d)
-      i += 1
+    val sum        = (0 until body.length).foldLeft(0) { (acc, i) =>
+      val digit   = body.charAt(i).asDigit
+      val doubled = if (i % 2 == 0) digit * 2 else digit
+      acc + (if (doubled > 9) doubled - 9 else doubled)
     }
     val controlNum = (10 - sum % 10) % 10
     s"$body$controlNum"
@@ -93,62 +87,28 @@ private[gatling] object GovIdGenerators {
     s"$revenueServiceCode$reasonForReg$idNum"
   }
 
+  private def randomDigits(count: Int): Array[Int] =
+    Array.fill(count)(nextValue(0, 10))
+
+  private def weightedSum(digits: Array[Int], weights: Array[Int]): Int =
+    weights.indices.foldLeft(0)((acc, i) => acc + digits(i) * weights(i))
+
   /** Natural-person ITN (ИНН физлица) = 12 digits with TWO control digits. */
   def natITN(): String = {
-    val d    = new Array[Int](12)
-    var i    = 0
-    while (i < 10) {
-      d(i) = nextValue(0, 10)
-      i += 1
-    }
-    var sum1 = 0
-    i = 0
-    while (i < 10) {
-      sum1 += d(i) * NatInnFactors1(i)
-      i += 1
-    }
-    d(10) = sum1 % 11 % 10
-    var sum2 = 0
-    i = 0
-    while (i < 11) {
-      sum2 += d(i) * NatInnFactors2(i)
-      i += 1
-    }
-    d(11) = sum2 % 11 % 10
-    digitsToString(d)
+    val body  = randomDigits(10)
+    val first = body :+ (weightedSum(body, NatInnFactors1) % 11 % 10)
+    digitsToString(first :+ (weightedSum(first, NatInnFactors2) % 11 % 10))
   }
 
   /** Legal-entity ITN (ИНН юрлица) = 10 digits with ONE control digit. */
   def jurITN(): String = {
-    val d   = new Array[Int](10)
-    var i   = 0
-    while (i < 9) {
-      d(i) = nextValue(0, 10)
-      i += 1
-    }
-    var sum = 0
-    i = 0
-    while (i < 9) {
-      sum += d(i) * JurInnFactors(i)
-      i += 1
-    }
-    d(9) = sum % 11 % 10
-    digitsToString(d)
+    val body = randomDigits(9)
+    digitsToString(body :+ (weightedSum(body, JurInnFactors) % 11 % 10))
   }
 
   def snils(): String = {
-    val d       = new Array[Int](9)
-    var i       = 0
-    while (i < 9) {
-      d(i) = nextValue(0, 10)
-      i += 1
-    }
-    var sum     = 0
-    i = 0
-    while (i < 9) {
-      sum += d(i) * (9 - i) // first digit ×9 .. ninth digit ×1
-      i += 1
-    }
+    val d       = randomDigits(9)
+    val sum     = weightedSum(d, SnilsFactors)
     // control = sum mod 101; 100 is written as "00" (101 cannot occur after the mod).
     val control = sum % 101 match {
       case 100 => 0

@@ -20,9 +20,9 @@ The Scala DSL and runtime are the source of truth; the Java/Kotlin facade stays 
 
 Review runtime-sensitive behaviour carefully: transaction boundaries, feeder determinism, JWT generation, Redis side effects, startup diagnostics, masking, profile expansion.
 
-## Idiomatic Scala
+## Code Style
 
-`Try`, `Option`, `Either`, pattern matching, `flatMap` and `collect`. No `try/catch` for control flow, no `== null`, no `indexOf`/`substring`, no double conversions.
+Read [`CODESTYLE.md`](CODESTYLE.md) before you write or review Scala.
 
 ## Test Model
 
