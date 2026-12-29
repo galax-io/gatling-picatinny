@@ -260,11 +260,17 @@ object Faker {
 
     def ipv6(): Generator[String] =
       Generator.delay {
-        val rnd = ThreadLocalRandom.current()
-        val sb  = new java.lang.StringBuilder(39)
-        (0 until 8).foreach { group =>
+        val rnd   = ThreadLocalRandom.current()
+        val sb    = new java.lang.StringBuilder(39)
+        var group = 0 // scalafix:ok DisableSyntax.var
+        while (group < 8) { // scalafix:ok DisableSyntax.while
           if (group > 0) sb.append(':')
-          (0 until 4).foreach(_ => sb.append(Ipv6HexDigits.charAt(rnd.nextInt(16))))
+          var i = 0 // scalafix:ok DisableSyntax.var
+          while (i < 4) { // scalafix:ok DisableSyntax.while
+            sb.append(Ipv6HexDigits.charAt(rnd.nextInt(16)))
+            i += 1
+          }
+          group += 1
         }
         sb.toString
       }

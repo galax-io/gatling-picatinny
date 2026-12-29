@@ -15,7 +15,6 @@ private[gatling] object GovIdGenerators {
   private val NatInnFactors1: Array[Int] = Array(7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
   private val NatInnFactors2: Array[Int] = Array(3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
   private val JurInnFactors: Array[Int]  = Array(2, 4, 10, 3, 5, 9, 4, 6, 8)
-  private val SnilsFactors: Array[Int]   = Array.range(9, 0, -1)
 
   /** Left-pad a non-negative int with zeros to `width` (cheap replacement for `String.format("%0Nd")`). */
   private def zeroPad(value: Int, width: Int): String = {
@@ -25,7 +24,11 @@ private[gatling] object GovIdGenerators {
 
   private def digitsToString(digits: Array[Int]): String = {
     val sb = new java.lang.StringBuilder(digits.length)
-    digits.foreach(digit => sb.append(('0' + digit).toChar))
+    var i  = 0 // scalafix:ok DisableSyntax.var
+    while (i < digits.length) { // scalafix:ok DisableSyntax.while
+      sb.append(('0' + digits(i)).toChar)
+      i += 1
+    }
     sb.toString
   }
 
@@ -87,28 +90,62 @@ private[gatling] object GovIdGenerators {
     s"$revenueServiceCode$reasonForReg$idNum"
   }
 
-  private def randomDigits(count: Int): Array[Int] =
-    Array.fill(count)(nextValue(0, 10))
-
-  private def weightedSum(digits: Array[Int], weights: Array[Int]): Int =
-    weights.indices.foldLeft(0)((acc, i) => acc + digits(i) * weights(i))
-
   /** Natural-person ITN (ИНН физлица) = 12 digits with TWO control digits. */
   def natITN(): String = {
-    val body  = randomDigits(10)
-    val first = body :+ (weightedSum(body, NatInnFactors1) % 11 % 10)
-    digitsToString(first :+ (weightedSum(first, NatInnFactors2) % 11 % 10))
+    val d    = new Array[Int](12)
+    var i    = 0 // scalafix:ok DisableSyntax.var
+    while (i < 10) { // scalafix:ok DisableSyntax.while
+      d(i) = nextValue(0, 10)
+      i += 1
+    }
+    var sum1 = 0 // scalafix:ok DisableSyntax.var
+    i = 0
+    while (i < 10) { // scalafix:ok DisableSyntax.while
+      sum1 += d(i) * NatInnFactors1(i)
+      i += 1
+    }
+    d(10) = sum1 % 11 % 10
+    var sum2 = 0 // scalafix:ok DisableSyntax.var
+    i = 0
+    while (i < 11) { // scalafix:ok DisableSyntax.while
+      sum2 += d(i) * NatInnFactors2(i)
+      i += 1
+    }
+    d(11) = sum2 % 11 % 10
+    digitsToString(d)
   }
 
   /** Legal-entity ITN (ИНН юрлица) = 10 digits with ONE control digit. */
   def jurITN(): String = {
-    val body = randomDigits(9)
-    digitsToString(body :+ (weightedSum(body, JurInnFactors) % 11 % 10))
+    val d   = new Array[Int](10)
+    var i   = 0 // scalafix:ok DisableSyntax.var
+    while (i < 9) { // scalafix:ok DisableSyntax.while
+      d(i) = nextValue(0, 10)
+      i += 1
+    }
+    var sum = 0 // scalafix:ok DisableSyntax.var
+    i = 0
+    while (i < 9) { // scalafix:ok DisableSyntax.while
+      sum += d(i) * JurInnFactors(i)
+      i += 1
+    }
+    d(9) = sum % 11 % 10
+    digitsToString(d)
   }
 
   def snils(): String = {
-    val d       = randomDigits(9)
-    val sum     = weightedSum(d, SnilsFactors)
+    val d       = new Array[Int](9)
+    var i       = 0 // scalafix:ok DisableSyntax.var
+    while (i < 9) { // scalafix:ok DisableSyntax.while
+      d(i) = nextValue(0, 10)
+      i += 1
+    }
+    var sum     = 0 // scalafix:ok DisableSyntax.var
+    i = 0
+    while (i < 9) {         // scalafix:ok DisableSyntax.while
+      sum += d(i) * (9 - i) // first digit ×9 .. ninth digit ×1
+      i += 1
+    }
     // control = sum mod 101; 100 is written as "00" (101 cannot occur after the mod).
     val control = sum % 101 match {
       case 100 => 0
