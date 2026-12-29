@@ -66,6 +66,10 @@ class SyntaxSpec extends AnyWordSpec with Matchers {
       makeJson(List.empty[Field]) shouldBe "{}"
     }
 
+    "render a nested empty object" in {
+      makeJson("user" - obj()) shouldBe """{"user": {}}"""
+    }
+
     "render multiple fields comma-separated" in {
       makeJson(
         "a" - 1,
