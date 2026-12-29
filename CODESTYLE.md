@@ -149,6 +149,7 @@ val buyer = scenario("Buyer").exec(Shop.login, Shop.search)
 ## Also
 
 - Public methods declare their types, above all in a library.
+- No `indexOf`/`substring` where a split or a pattern says it, no double conversions.
 - Effects at the edges; the logic is tested without a server or Gatling.
 
 ## Enforcement
