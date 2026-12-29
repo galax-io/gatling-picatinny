@@ -120,6 +120,38 @@ reply match {
 
 `fold` or `foreach` on an `Option` only where it reads at once. `val Some(x) = ...` and `val h :: t = ...` are banned by `DisableSyntax.noValPatterns`.
 
+## Idiomatic `Option`
+
+```scala
+// ❌ disguises a null check, wraps just to filter, unwraps to a sentinel, or nests inverted folds
+require(Option(keys).isDefined, "Keys list must not be null")
+Some(normalized).filter(_.nonEmpty)
+Option(path).getOrElse("") match {
+  case ""      => ""
+  case present => present.trim
+}
+Option(uri.getScheme).map(_.toLowerCase).getOrElse("") == "http"
+saveAsVar match {
+  case Some(k) => result.fold(session)(v => session.set(k, v))
+  case None    => session
+}
+
+// ✅ direct, native Option combinators and pattern matching
+val validKeys = Option(keys).getOrElse(throw new IllegalArgumentException("requirement failed: Keys list must not be null"))
+Option.when(normalized.nonEmpty)(normalized)
+Option(path) match {
+  case None | Some("") => ""
+  case Some(present)   => present.trim
+}
+Option(uri.getScheme).exists(_.equalsIgnoreCase("http"))
+(saveAsVar, result) match {
+  case (Some(k), Some(v)) => session.set(k, v)
+  case _                  => session
+}
+```
+
+Use `.exists(p)` / `.forall(p)` / `.contains(v)` instead of `.map(p).getOrElse(false)`. Prefer `match` (including tuple match) or `.map(f).getOrElse(default)` over `Option.fold` whenever branches are non-trivial or nested (`fold` puts `None` first, inverting the natural reading order).
+
 ## A function is a value, not an underscore
 
 ```scala
@@ -161,7 +193,10 @@ session.set("a", 1)
 val nextSession = maybeId.fold(session)(id => session.set("id", id)).set("ok", true)
 
 // ✅
-val nextSession = maybeId.fold(session.set("ok", true))(id => session.setAll("id" -> id, "ok" -> true))
+val nextSession = maybeId match {
+  case Some(id) => session.setAll("id" -> id, "ok" -> true)
+  case None     => session.set("ok", true)
+}
 ```
 
 ## `Action`, `Check`, and DSL builders

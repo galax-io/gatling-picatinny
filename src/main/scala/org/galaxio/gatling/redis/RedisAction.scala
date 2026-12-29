@@ -97,8 +97,8 @@ object RedisAction {
       saveAsVar: Option[String],
       result: Option[Any],
   ): Session =
-    saveAsVar match {
-      case Some(varName) => result.fold(session)(value => session.set(varName, value))
-      case None          => session
+    (saveAsVar, result) match {
+      case (Some(varName), Some(value)) => session.set(varName, value)
+      case _                            => session
     }
 }

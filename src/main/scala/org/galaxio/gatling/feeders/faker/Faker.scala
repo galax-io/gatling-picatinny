@@ -204,20 +204,25 @@ object Faker {
     * `toLowerCase` stays because its locale-aware special casing (e.g. U+0130) is not reproducible per char.
     */
   private def normalizeEmailLocalPart(name: String): String = {
-    val lowered                                   = name.toLowerCase
-    val sb                                        = new java.lang.StringBuilder(lowered.length)
-    @tailrec
-    def loop(i: Int, pendingDot: Boolean): String =
-      if (i >= lowered.length) sb.toString
-      else {
-        val c = lowered.charAt(i)
-        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-          if (pendingDot && sb.length > 0) sb.append('.')
-          sb.append(c)
-          loop(i + 1, pendingDot = false)
-        } else loop(i + 1, pendingDot = true)
+    val lowered    = name.toLowerCase
+    val sb         = new java.lang.StringBuilder(lowered.length)
+    // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op).
+    var pendingDot = false // scalafix:ok DisableSyntax.var
+    // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op).
+    var i          = 0     // scalafix:ok DisableSyntax.var
+    // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op).
+    while (i < lowered.length) { // scalafix:ok DisableSyntax.while
+      val c = lowered.charAt(i)
+      if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+        if (pendingDot && sb.length > 0) sb.append('.')
+        pendingDot = false
+        sb.append(c)
+      } else {
+        pendingDot = true
       }
-    loop(0, pendingDot = false)
+      i += 1
+    }
+    sb.toString
   }
 
   /** Internet-oriented generators. */
@@ -911,16 +916,16 @@ object Faker {
       require(count > 0, s"count must be > 0: $count")
       val data = FakerData.loremWords
       Generator.delay {
-        val rnd                = ThreadLocalRandom.current()
-        val sb                 = new java.lang.StringBuilder(count * 8)
-        @tailrec
-        def loop(i: Int): Unit =
-          if (i < count) {
-            if (i > 0) sb.append(' ')
-            sb.append(data(rnd.nextInt(data.size)))
-            loop(i + 1)
-          }
-        loop(0)
+        val rnd = ThreadLocalRandom.current()
+        val sb  = new java.lang.StringBuilder(count * 8)
+        // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op, +7% latency).
+        var i   = 0 // scalafix:ok DisableSyntax.var
+        // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op, +7% latency).
+        while (i < count) { // scalafix:ok DisableSyntax.while
+          if (i > 0) sb.append(' ')
+          sb.append(data(rnd.nextInt(data.size)))
+          i += 1
+        }
         sb.toString
       }
     }

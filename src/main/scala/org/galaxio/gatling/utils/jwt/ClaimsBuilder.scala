@@ -220,7 +220,10 @@ final case class ClaimsBuilder(
 
     val timeClaims: Map[String, JValue] = {
       val withNbf = if (setNbf) Map[String, JValue]("nbf" -> JLong(now)) else Map.empty[String, JValue]
-      val withExp = ttl.fold(withNbf)(d => withNbf + ("exp" -> JLong(now + d.toSeconds)))
+      val withExp = ttl match {
+        case Some(d) => withNbf + ("exp" -> JLong(now + d.toSeconds))
+        case None    => withNbf
+      }
       if (setIat) withExp + ("iat" -> JLong(now)) else withExp
     }
 

@@ -37,13 +37,13 @@ object VaultFeeder extends LazyLogging {
       keys: List[String],
       timeoutInSeconds: Long = 5,
   ): IndexedSeq[Record[String]] = {
-    require(Option(keys).isDefined, "Keys list must not be null")
+    val validKeys = requireNonNull(keys, "Keys list must not be null")
     warnIfNotHttps(vaultUrl)
 
     Using.resource(THttpClient(timeoutInSeconds = timeoutInSeconds)) { client =>
       val vaultToken = login(client, vaultUrl, roleId, secretId)
       val data       = readSecret(client, vaultUrl, secretPath, vaultToken)
-      IndexedSeq(filterRecord(data, keys))
+      IndexedSeq(filterRecord(data, validKeys))
     }
   }
 
@@ -94,18 +94,21 @@ object VaultFeeder extends LazyLogging {
       onDuplicate: DuplicateKeyStrategy,
       timeoutInSeconds: Long,
   ): IndexedSeq[Record[String]] = {
-    require(Option(paths).isDefined, "Paths list must not be null")
+    val validPaths = requireNonNull(paths, "Paths list must not be null")
     warnIfNotHttps(vaultUrl)
 
     Using.resource(THttpClient(timeoutInSeconds = timeoutInSeconds)) { client =>
       val vaultToken = login(client, vaultUrl, roleId, secretId)
-      val allPairs   = paths.flatMap { case (secretPath, keys) =>
+      val allPairs   = validPaths.flatMap { case (secretPath, keys) =>
         val data = readSecret(client, vaultUrl, secretPath, vaultToken)
         filterRecord(data, keys).toSeq
       }
       IndexedSeq(mergeWithStrategy(allPairs, onDuplicate))
     }
   }
+
+  private def requireNonNull[A](value: A, message: String): A =
+    Option(value).getOrElse(throw new IllegalArgumentException(s"requirement failed: $message"))
 
   private[feeders] def mergeWithStrategy(
       pairs: List[(String, String)],
@@ -142,12 +145,12 @@ object VaultFeeder extends LazyLogging {
       keys: List[String],
       timeoutInSeconds: Long = 5,
   ): IndexedSeq[Record[String]] = {
-    require(Option(keys).isDefined, "Keys list must not be null")
+    val validKeys = requireNonNull(keys, "Keys list must not be null")
     warnIfNotHttps(vaultUrl)
 
     Using.resource(THttpClient(timeoutInSeconds = timeoutInSeconds)) { client =>
       val data = readSecret(client, vaultUrl, secretPath, vaultToken)
-      IndexedSeq(filterRecord(data, keys))
+      IndexedSeq(filterRecord(data, validKeys))
     }
   }
 
@@ -196,13 +199,12 @@ object VaultFeeder extends LazyLogging {
     */
   private[feeders] def isUnsafeVaultUrl(vaultUrl: String): Boolean =
     Try {
-      val uri    = new java.net.URI(vaultUrl)
-      val scheme = Option(uri.getScheme).map(_.toLowerCase).getOrElse("")
-      val host   = Option(uri.getHost)
-        .orElse(Option(uri.getAuthority).map(_.split("@").last))
+      val uri         = new java.net.URI(vaultUrl)
+      val isPlainHttp = Option(uri.getScheme).exists(_.equalsIgnoreCase("http"))
+      val host        = Option(uri.getHost)
+        .orElse(Option(uri.getAuthority).flatMap(_.split("@").lastOption))
         .map(_.toLowerCase)
-        .getOrElse("")
-      scheme == "http" && !loopbackHosts.contains(host)
+      isPlainHttp && !host.exists(loopbackHosts.contains)
     }.getOrElse(false)
 
   private[feeders] def warnIfNotHttps(vaultUrl: String): Unit =

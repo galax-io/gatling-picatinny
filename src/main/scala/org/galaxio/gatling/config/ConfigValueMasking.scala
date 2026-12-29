@@ -6,7 +6,7 @@ import java.net.URI
 import java.util.Locale
 import java.util.regex.{Matcher, Pattern}
 import scala.jdk.CollectionConverters._
-import scala.util.Try
+import scala.util.{Failure, Success, Try}
 
 /** Central secret-redaction helper applied at every log/print/exception sink.
   *
@@ -139,11 +139,13 @@ private[gatling] object ConfigValueMasking {
     *   - `null` input → empty string (callers log the result; never a NPE)
     */
   def redactUserInfo(raw: String): String =
-    Option(raw).fold("") { value =>
-      Try(new URI(value)).fold(
-        _ => fallbackRedact(value),
-        _ => redactUrlUserInfo(value).replaceFirst("^//[^/?#]*@", s"//$Replacement@"),
-      )
+    Option(raw) match {
+      case None        => ""
+      case Some(value) =>
+        Try(new URI(value)) match {
+          case Success(_) => redactUrlUserInfo(value).replaceFirst("^//[^/?#]*@", s"//$Replacement@")
+          case Failure(_) => fallbackRedact(value)
+        }
     }
 
   private def fallbackRedact(value: String): String =
@@ -163,9 +165,9 @@ private[gatling] object ConfigValueMasking {
     splitWords(lastSegment(path))
 
   private def lastSegment(path: String): String =
-    Option(path).getOrElse("") match {
-      case ""      => ""
-      case present => present.split(Array('.', '/')).filter(_.nonEmpty).lastOption.getOrElse(present)
+    Option(path) match {
+      case None | Some("") => ""
+      case Some(present)   => present.split(Array('.', '/')).filter(_.nonEmpty).lastOption.getOrElse(present)
     }
 
   /** Split a path segment into lowercase words across camelCase, snake_case and kebab-case boundaries.
@@ -192,5 +194,8 @@ private[gatling] object ConfigValueMasking {
   private def suffixRuns(segmentWords: List[String]): List[String] =
     segmentWords.tails.collect { case run if run.nonEmpty => run.mkString }.toList
 
-  private def normalizedTerm(term: String): Option[String] = Some(splitWords(term).mkString).filter(_.nonEmpty)
+  private def normalizedTerm(term: String): Option[String] = {
+    val normalized = splitWords(term).mkString
+    Option.when(normalized.nonEmpty)(normalized)
+  }
 }

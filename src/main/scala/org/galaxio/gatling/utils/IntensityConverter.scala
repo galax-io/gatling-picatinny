@@ -33,11 +33,11 @@ object IntensityConverter {
   }
 
   private def toPerSecond(value: Double, rawUnit: String): Either[String, Double] =
-    Option(rawUnit).map(_.toLowerCase).getOrElse("rps") match {
-      case "rps" => Right(value)
-      case "rpm" => Right(value / 60)
-      case "rph" => Right(value / 3600)
-      case unit  => Left(s"unsupported unit '$unit' (use rps, rpm or rph)")
+    Option(rawUnit).map(_.toLowerCase) match {
+      case None | Some("rps") => Right(value)
+      case Some("rpm")        => Right(value / 60)
+      case Some("rph")        => Right(value / 3600)
+      case Some(unit)         => Left(s"unsupported unit '$unit' (use rps, rpm or rph)")
     }
 
   /** Parse a `"<number>[ unit]"` intensity into requests-per-second by composing the steps above. The only
