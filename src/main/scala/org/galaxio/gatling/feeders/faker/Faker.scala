@@ -804,7 +804,11 @@ object Faker {
         val rnd = ThreadLocalRandom.current()
         val sb  = new java.lang.StringBuilder(11)
         sb.append(('0' + rnd.nextInt(1, 10)).toChar)
-        (0 until 10).foreach(_ => sb.append(('0' + rnd.nextInt(0, 10)).toChar))
+        var i   = 0 // scalafix:ok DisableSyntax.var
+        while (i < 10) { // scalafix:ok DisableSyntax.while
+          sb.append(('0' + rnd.nextInt(0, 10)).toChar)
+          i += 1
+        }
         sb.toString
       }
   }
@@ -900,9 +904,11 @@ object Faker {
       Generator.delay {
         val rnd = ThreadLocalRandom.current()
         val sb  = new java.lang.StringBuilder(count * 8)
-        (0 until count).foreach { i =>
+        var i   = 0 // scalafix:ok DisableSyntax.var
+        while (i < count) { // scalafix:ok DisableSyntax.while
           if (i > 0) sb.append(' ')
           sb.append(data(rnd.nextInt(data.size)))
+          i += 1
         }
         sb.toString
       }
