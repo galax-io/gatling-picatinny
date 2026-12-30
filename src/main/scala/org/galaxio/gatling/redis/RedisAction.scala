@@ -33,11 +33,11 @@ case class RedisAction(
 
           val updatedSession = RedisAction.updateSessionWithResult(session, saveAsVar, result)
 
-          if (statsEnabled) {
+          reqName.foreach { requestName =>
             statsEngine.logResponse(
               session.scenario,
               session.groups,
-              reqName.get,
+              requestName,
               start,
               end,
               OK,
@@ -50,11 +50,11 @@ case class RedisAction(
 
         case Failure(message) =>
           logger.error("Redis {} expression resolution failed: {}", name, message)
-          if (statsEnabled) {
+          reqName.foreach { requestName =>
             statsEngine.logResponse(
               session.scenario,
               session.groups,
-              reqName.get,
+              requestName,
               clock.nowMillis,
               clock.nowMillis,
               KO,
@@ -67,11 +67,11 @@ case class RedisAction(
     } catch {
       case e: Exception =>
         logger.error("Redis {} failed", name, e)
-        if (statsEnabled) {
+        reqName.foreach { requestName =>
           statsEngine.logResponse(
             session.scenario,
             session.groups,
-            reqName.getOrElse(name),
+            requestName,
             clock.nowMillis,
             clock.nowMillis,
             KO,
@@ -97,8 +97,8 @@ object RedisAction {
       saveAsVar: Option[String],
       result: Option[Any],
   ): Session =
-    saveAsVar match {
-      case Some(varName) => result.fold(session)(value => session.set(varName, value))
-      case None          => session
+    (saveAsVar, result) match {
+      case (Some(varName), Some(value)) => session.set(varName, value)
+      case _                            => session
     }
 }

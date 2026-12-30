@@ -105,8 +105,10 @@ final class THttpClient private (
       headers: Seq[String],
       body: Option[String] = None,
   ): HttpResult = {
-    val allHeaders = body.fold(headers)(_ => "Content-Type" +: "application/json" +: headers)
-    val publisher  = body.fold(HttpRequest.BodyPublishers.noBody())(HttpRequest.BodyPublishers.ofString)
+    val (allHeaders, publisher) = body match {
+      case Some(payload) => ("Content-Type" +: "application/json" +: headers, HttpRequest.BodyPublishers.ofString(payload))
+      case None          => (headers, HttpRequest.BodyPublishers.noBody())
+    }
 
     val base    = HttpRequest.newBuilder().uri(URI.create(uri)).timeout(timeout)
     val withHdr = if (allHeaders.nonEmpty) base.headers(allHeaders: _*) else base

@@ -34,7 +34,7 @@ sbt scalafixAll scalafmtAll scalafmtSbt
 sbt clean coverage "Test/testOnly" "integration/testOnly" coverageOff coverageReport coverageAggregate
 
 # Run the benchmarks
-sbt Jmh/run
+sbt "benchmarks/Jmh/run"
 
 # Run the shell suites and the scope rule of the sbt upgrade parity gate
 rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
@@ -48,7 +48,7 @@ Turn the hooks on once per clone: `brew install lefthook sbt ktlint shfmt ruff`,
 - Keep changes focused and clearly described.
 - Link related issues (for example `Fixes #123`).
 - Include a short test plan.
-- Match existing code style.
+- Match existing code style (see [CODESTYLE.md](CODESTYLE.md)).
 
 ## Conduct
 

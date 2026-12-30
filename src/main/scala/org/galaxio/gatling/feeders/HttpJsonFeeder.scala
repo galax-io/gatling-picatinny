@@ -45,17 +45,17 @@ object HttpJsonFeeder extends LazyLogging {
       headers: Seq[String],
   ): IndexedSeq[Record[String]] = {
     require(url.nonEmpty, "URL must be non-empty")
-    require(Option(keys).isDefined, "Keys list must not be null")
+    val validKeys = Option(keys).getOrElse(throw new IllegalArgumentException("requirement failed: Keys list must not be null"))
 
     val result = client.get(url, headers)
     if (!result.isSuccess) throw HttpClientException(HttpMethod.Get, url, result.statusCode, result.body)
 
     val data   = extractFields(JsonMethods.parse(result.body))
-    val keySet = keys.toSet
+    val keySet = validKeys.toSet
     val record = data.view.filterKeys(keySet.contains).toMap
-    if (record.isEmpty && keys.nonEmpty)
+    if (record.isEmpty && validKeys.nonEmpty)
       logger.warn(
-        s"None of the requested keys [${keys.mkString(", ")}] were found in the JSON response. " +
+        s"None of the requested keys [${validKeys.mkString(", ")}] were found in the JSON response. " +
           s"Available keys: [${data.keys.mkString(", ")}]",
       )
 

@@ -12,7 +12,7 @@ Scala 2.13.18 on sbt 2.0.9, Java 17 (compile target; CI: Temurin 17 and 21), Gat
 
 ## Structure
 
-`src/main/scala/org/galaxio/gatling/` -> `config/` simulation config loading, masking, defaults and typed params; `feeders/` random, faker, HTTP, CSV and Vault feeders and feeder syntax; `transactions/` protocol, actors, trackers, actions and builders; `templates/`, `utils/jwt/`, `assertions/`, `profile/` templating, JWT generation, NFR and assertion builders, profile DSL and runtime; `redis/`, `storage/`, `diagnostics/`, `utils/` Redis actions, session storage, startup diagnostics and cross-cutting utilities; `src/main/java/org/galaxio/gatling/javaapi/` -> the thin Java/Kotlin facade; `integration/` -> Testcontainers tests, never published; `examples/` -> consumer projects (Scala sbt, Java Maven, Kotlin Gradle).
+`src/main/scala/org/galaxio/gatling/` -> `config/` simulation config loading, masking, defaults and typed params; `feeders/` random, faker, HTTP, CSV and Vault feeders and feeder syntax; `transactions/` protocol, actors, trackers, actions and builders; `templates/`, `utils/jwt/`, `assertions/`, `profile/` templating, JWT generation, NFR and assertion builders, profile DSL and runtime; `redis/`, `storage/`, `diagnostics/`, `utils/` Redis actions, session storage, startup diagnostics and cross-cutting utilities; `src/main/java/org/galaxio/gatling/javaapi/` -> the thin Java/Kotlin facade; `integration/` -> Testcontainers tests, never published; `benchmarks/` -> unaggregated `sbt-jmh` subproject (`sbt "benchmarks/Jmh/run"`); `examples/` -> consumer projects (Scala sbt, Java Maven, Kotlin Gradle).
 
 ## Architecture
 

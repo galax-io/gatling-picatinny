@@ -161,15 +161,11 @@ with exactly one recorded exception.
 | Reason | `com.github.cb372:sbt-explicit-dependencies` publishes no `_sbt2_3` artifact at any version. Worse, `build.sbt` referenced its keys symbolically, so the build failed to **compile** under sbt 2 with `Not found: undeclaredCompileDependenciesFilter`. The plugin and its five filters therefore moved out of the always-loaded build into `project/hygiene/`, attached on demand with `--addPluginSbtFile` |
 | Revisit condition | `sbt-explicit-dependencies_sbt2_3` appears on Maven Central → fold the plugin and filters back into `build.sbt` and delete this entry |
 
-`Jmh/run` was flagged as a second possible gap (it is also a plugin-contributed config axis) and was
-verified working on both majors on 2026-08-20 — but it **regressed two days later** and was broken
-from `1231a64` (2026-08-22, the sbt cross-build) until #333. The `Provided` rewrite that commit added
-for `org.openjdk.jmh` is invisible to `Jmh / dependencyClasspathAsJars`, which is what a *forked*
-`Jmh / run` actually reads, so the fork started without `jmh-core` and died with
-`ClassNotFoundException: org.openjdk.jmh.Main` before executing anything. Re-verified on both majors
-2026-09-01, with the one-line classpath fix now in `build.sbt`. Still no exemption needed — but note
-the failure mode: the benchmark *generator* phase succeeds and only the forked harness dies, so a
-green-looking build log is not evidence that benchmarks ran.
+JMH benchmarks live in the unaggregated `benchmarks` subproject (`benchmarks/src/main/scala`,
+`publish / skip := true`), so they never touch `root`'s published artifacts, POM, coverage
+denominator, or scalafix scope. Verified on sbt 2.0.12 via `sbt "benchmarks/Jmh/run ..."`; this
+eliminates the sbt 2 `NoClassDefFoundError` caused by stripping `*Benchmark*` classes from `root`'s
+`packageBin` jar.
 
 This is the **only** permitted single-major capability. Any new build plugin must state its
 availability on both majors as part of the change that proposes it; a second undocumented gap is a
@@ -216,9 +212,8 @@ just under the measured value (≤5 points slack). Rules:
 
 - Floors only move **up** — lowering one requires explicit maintainer authorization in the PR.
 - Never satisfy the floor by padding: no low-value tests on generated or benchmark code.
-- Benchmark sources (`*Benchmark*`, `org.galaxio.gatling.jmh`) are excluded from the
-  denominator via the shared exclusion definition in `build.sbt` — the same definition all
-  static-analysis gates use, so every gate sees the same code.
+- Benchmark sources live in the unaggregated `benchmarks` subproject (`benchmarks/src/main/scala`),
+  so they are never part of `root`'s coverage denominator, published jars, POM, or scalafix scope.
 - Record the measured value and date in the `build.sbt` comment on every ratchet.
 
 Current: **75% stmt / 66% branch**. Measured **81.40-81.44% / 75.33-75.49%** on 2026-08-20,
@@ -232,14 +227,13 @@ History: 77.75/68.29 recorded 2026-07-04 (already stale at HEAD by 2026-08-20, i
 
 This section is the **normative** "one place" for every gate: local command, fix flow,
 escape hatch. A gate lands only at zero findings — no
-red-at-birth, no blanket exclusions. Benchmark sources (`*Benchmark*`,
-`org.galaxio.gatling.jmh`) are invisible to every gate via the shared exclusion definition
-in `build.sbt`.
+red-at-birth, no blanket exclusions. Benchmark sources live in the unaggregated `benchmarks`
+subproject (`benchmarks/src/main/scala`).
 
 | Gate | Local check | Local fix | Escape hatch |
 |------|------------|-----------|--------------|
 | Format | `sbt scalafmtCheckAll scalafmtSbtCheck` | `sbt scalafmtAll scalafmtSbt` | none |
-| Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | `// scalafix:ok <Rule>` on the offending line, or a bare `// scalafix:off <Rule>` … `// scalafix:on <Rule>` block, ALWAYS with a `// Justification:` line; for `DisableSyntax.var` and `DisableSyntax.while` the directive is enough |
+| Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | bare `// scalafix:ok <Rule>` on the offending line (rationale in the enclosing declaration's Scaladoc, never an in-body comment) |
 | Binary compatibility (ADVISORY, #274) | `sbt mimaReportBinaryIssues \|\| true` — the `\|\| true` is required: `mimaReportBinaryIssues` alone exits non-zero on findings (its sibling `mimaFindBinaryIssues` is a silent internal task that returns problems as a value without printing them — do not use it directly, it looks clean even when it is not); CI annotates PRs with `::warning::` and stays green | restore the API, or acknowledge an intentional break | `mimaBinaryIssueFilters` entry in `build.sbt` + justification comment + constitution-II version bump; reviewing outstanding warnings is a mandatory release-checklist step (AGENTS.md) |
 | Compiler diagnostics (#275) | `sbt compile Test/compile integration/Test/compile` — `-Xlint:_,-infer-any` + `-Wunused` + `-Wdead-code` under `-Werror`, always on | fix the diagnostic | per-site `@nowarn("cat=…"/"msg=…")` + justification comment — never a category-wide downgrade; documented category exclusions live in the `build.sbt` flag comment (currently: `infer-any` — heterogeneous feeder records are the domain type) |
 | Dependency hygiene (REPORT-ONLY, #276) | `sbt --batch --addPluginSbtFile=project/hygiene/plugins.sbt undeclaredCompileDependencies unusedCompileDependencies` — **sbt 1 only** (see "Supported sbt majors and per-major gate availability" above); never CI-gated; run manually before each release (AGENTS.md, Release). `--batch` is mandatory: without it a non-TTY run is SIGKILLed after "done compiling" and looks like a hang | declare the dependency in `project/Dependencies.scala` or remove it | accepted findings carry a justified `…DependenciesFilter` entry in `project/hygiene/HygieneFilters.scala` (macro artifacts, umbrella version pins, codegen-time deps) |
@@ -254,12 +248,17 @@ as `sbt "Test/scalafix --no-cache <Rule>"` (CI always runs cold-cache). Note: `s
 and `scalafix:ok` directives take a BARE rule list — prose on the directive line voids it; put
 the justification on its own comment line.
 
-Lint rules (`.scalafix.conf`): `DisableSyntax` (no `return`, no `asInstanceOf`/`isInstanceOf`
-outside justified guarded extraction, no `finalize`, no XML literals, no null comparisons —
-wrap in `Option(...)`, no `Thread.sleep` synchronization — latch or bounded probe, no
-`println` — use the logger, no `var` or `while` in main code; tests may use them, `.scalafix-test.conf`), `ProcedureSyntax`, `RemoveUnused` (needs the `-Wunused` flags in
-`build.sbt`), `OrganizeImports` (deterministic layout), `NoValInForComprehension`,
-`RedundantSyntax`, `ExplicitResultTypes` (public members carry explicit types).
+Lint rules (`.scalafix.conf` for `Compile`, `.scalafix-test.conf` for `Test`; style guide in
+`CODESTYLE.md`): `DisableSyntax` (no `return`, no `asInstanceOf`/`isInstanceOf` outside
+justified guarded extraction, no `finalize`, no XML literals, no refutable `val` patterns,
+no null comparisons — wrap in `Option(...)`, no `Thread.sleep` synchronization — latch or
+bounded probe, no `println` — use the logger; and on `Compile` only: no `var`, no `while`
+loops, no `scala.collection.mutable`), `ProcedureSyntax`, `RemoveUnused` (needs the
+`-Wunused` flags in `build.sbt`; `RemoveUnused.imports = false` because `OrganizeImports`
+handles unused imports), `OrganizeImports` (deterministic layout, `removeUnused = true`),
+`NoValInForComprehension`, `NoAutoTupling`, `RedundantSyntax`, `ExplicitResultTypes`
+(public members carry explicit types). `Test` scopes relax only `noVars`, `noWhileLoops`,
+and `mutableCollection` so test harnesses and frozen parity snapshots remain untouched.
 `LeakingImplicitClassVal` is deliberately NOT enabled — its auto-fix would privatize published
 implicit-class accessors (binary break; see the note in `.scalafix.conf`).
 

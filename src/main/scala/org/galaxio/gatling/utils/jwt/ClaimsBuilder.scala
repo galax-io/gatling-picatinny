@@ -219,11 +219,12 @@ final case class ClaimsBuilder(
     val now = System.currentTimeMillis() / 1000
 
     val timeClaims: Map[String, JValue] = {
-      val m = scala.collection.mutable.Map.empty[String, JValue]
-      if (setIat) m += ("iat" -> JLong(now))
-      if (setNbf) m += ("nbf" -> JLong(now))
-      ttl.foreach(d => m += ("exp" -> JLong(now + d.toSeconds)))
-      m.toMap
+      val withNbf = if (setNbf) Map[String, JValue]("nbf" -> JLong(now)) else Map.empty[String, JValue]
+      val withExp = ttl match {
+        case Some(d) => withNbf + ("exp" -> JLong(now + d.toSeconds))
+        case None    => withNbf
+      }
+      if (setIat) withExp + ("iat" -> JLong(now)) else withExp
     }
 
     val resolvedEl: Validation[Map[String, JValue]] =

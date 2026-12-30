@@ -202,6 +202,8 @@ object Faker {
   /** Lowercases the name, collapses every run of non-`[a-z0-9]` chars to a single dot, and trims leading/trailing dots.
     * Single-pass equivalent of `toLowerCase.replaceAll("[^a-z0-9]+", ".").stripPrefix(".").stripSuffix(".")` — the initial
     * `toLowerCase` stays because its locale-aware special casing (e.g. U+0130) is not reproducible per char.
+    *
+    * Uses `while` + `var` because a lifted `@tailrec` loop blocks HotSpot C2 escape analysis of the `StringBuilder` (+24 B/op).
     */
   private def normalizeEmailLocalPart(name: String): String = {
     val lowered    = name.toLowerCase
@@ -260,18 +262,22 @@ object Faker {
 
     def ipv6(): Generator[String] =
       Generator.delay {
-        val rnd   = ThreadLocalRandom.current()
-        val sb    = new java.lang.StringBuilder(39)
-        var group = 0 // scalafix:ok DisableSyntax.var
-        while (group < 8) { // scalafix:ok DisableSyntax.while
-          if (group > 0) sb.append(':')
-          var i = 0 // scalafix:ok DisableSyntax.var
-          while (i < 4) { // scalafix:ok DisableSyntax.while
+        val rnd                            = ThreadLocalRandom.current()
+        val sb                             = new java.lang.StringBuilder(39)
+        @tailrec
+        def appendDigits(i: Int): Unit     =
+          if (i < 4) {
             sb.append(Ipv6HexDigits.charAt(rnd.nextInt(16)))
-            i += 1
+            appendDigits(i + 1)
           }
-          group += 1
-        }
+        @tailrec
+        def appendGroups(group: Int): Unit =
+          if (group < 8) {
+            if (group > 0) sb.append(':')
+            appendDigits(0)
+            appendGroups(group + 1)
+          }
+        appendGroups(0)
         sb.toString
       }
 
@@ -801,14 +807,16 @@ object Faker {
       */
     def steueridentifikationsnummer(): Generator[String] =
       Generator.delay {
-        val rnd = ThreadLocalRandom.current()
-        val sb  = new java.lang.StringBuilder(11)
+        val rnd                = ThreadLocalRandom.current()
+        val sb                 = new java.lang.StringBuilder(11)
         sb.append(('0' + rnd.nextInt(1, 10)).toChar)
-        var i   = 0 // scalafix:ok DisableSyntax.var
-        while (i < 10) { // scalafix:ok DisableSyntax.while
-          sb.append(('0' + rnd.nextInt(0, 10)).toChar)
-          i += 1
-        }
+        @tailrec
+        def loop(i: Int): Unit =
+          if (i < 10) {
+            sb.append(('0' + rnd.nextInt(0, 10)).toChar)
+            loop(i + 1)
+          }
+        loop(0)
         sb.toString
       }
   }
@@ -819,12 +827,15 @@ object Faker {
     /** Generates a Social Security Number (SSN) in format XXX-XX-XXXX. Area numbers 000, 666, and 900-999 are excluded. */
     def ssn(formatted: Boolean = true): Generator[String] =
       Generator.delay {
-        val area   = Iterator
-          .continually(ThreadLocalRandom.current().nextInt(1, 900))
-          .dropWhile(_ == 666)
-          .next()
-        val group  = ThreadLocalRandom.current().nextInt(1, 100)
-        val serial = ThreadLocalRandom.current().nextInt(1, 10000)
+        val rnd             = ThreadLocalRandom.current()
+        @tailrec
+        def nextArea(): Int = {
+          val candidate = rnd.nextInt(1, 900)
+          if (candidate == 666) nextArea() else candidate
+        }
+        val area            = nextArea()
+        val group           = rnd.nextInt(1, 100)
+        val serial          = rnd.nextInt(1, 10000)
         if (formatted) f"$area%03d-$group%02d-$serial%04d" else f"$area%03d$group%02d$serial%04d"
       }
   }
@@ -832,26 +843,28 @@ object Faker {
   /** United Kingdom identifiers. */
   object gb {
 
+    private val DisallowedPrefixes: Set[String] = Set("BG", "GB", "NK", "KN", "TN", "NT", "ZZ")
+    private val FirstLetters: IndexedSeq[Char]  = ('A' to 'Z').filterNot(ch => "DFIQUV".contains(ch))
+    private val SecondLetters: IndexedSeq[Char] = ('A' to 'Z').filterNot(ch => "DFIQUVO".contains(ch))
+
+    @tailrec
+    private def nextPrefix(rnd: ThreadLocalRandom): String = {
+      val first     = FirstLetters(rnd.nextInt(FirstLetters.size))
+      val second    = SecondLetters(rnd.nextInt(SecondLetters.size))
+      val candidate = s"$first$second"
+      if (DisallowedPrefixes.contains(candidate)) nextPrefix(rnd) else candidate
+    }
+
     /** Generates a National Insurance Number (NINO) in format AB123456C.
       *
       * Excludes disallowed prefix combinations (BG, GB, NK, KN, TN, NT, ZZ) and invalid first letters (D, F, I, Q, U, V).
       */
     def nino(): Generator[String] =
       Generator.delay {
-        val disallowed                    = Set("BG", "GB", "NK", "KN", "TN", "NT", "ZZ")
-        val invalidFirst                  = "DFIQUV"
-        val invalidSecond                 = "DFIQUVO"
-        val letters                       = ('A' to 'Z').filterNot(ch => invalidFirst.contains(ch))
-        val secondLetters                 = ('A' to 'Z').filterNot(ch => invalidSecond.contains(ch))
-        @tailrec def nextPrefix(): String = {
-          val first  = letters(ThreadLocalRandom.current().nextInt(letters.size))
-          val second = secondLetters(ThreadLocalRandom.current().nextInt(secondLetters.size))
-          val prefix = s"$first$second"
-          if (disallowed.contains(prefix)) nextPrefix() else prefix
-        }
-        val prefix                        = nextPrefix()
-        val digits                        = (1 to 6).map(_ => ThreadLocalRandom.current().nextInt(10)).mkString
-        val suffix                        = ('A' to 'D')(ThreadLocalRandom.current().nextInt(4))
+        val rnd    = ThreadLocalRandom.current()
+        val prefix = nextPrefix(rnd)
+        val digits = (1 to 6).map(_ => rnd.nextInt(10)).mkString
+        val suffix = ('A' to 'D')(rnd.nextInt(4))
         s"$prefix$digits$suffix"
       }
   }
@@ -898,6 +911,9 @@ object Faker {
     def word(): Generator[String] =
       oneOf(FakerData.loremWords)
 
+    /** Uses `while` + `var` because a lifted `@tailrec` loop blocks HotSpot C2 escape analysis of the `StringBuilder` (+24
+      * B/op, +7% latency on `fakerLoremWordsSample`).
+      */
     def words(count: Int): Generator[String] = {
       require(count > 0, s"count must be > 0: $count")
       val data = FakerData.loremWords

@@ -3,41 +3,6 @@ import com.typesafe.tools.mima.core.*
 
 def UtilsModule(id: String) = Project(id, file(id))
 
-// Single shared definition of "benchmark sources", consumed by every static-analysis gate
-// (coverage here; scalafix / -Werror source filters reuse it). JMH benchmarks sit on the
-// production classpath but only ever run via `sbt Jmh/run`, so counting them in any gate's
-// denominator distorts the signal (#210).
-lazy val benchmarkPackage        = "org.galaxio.gatling.jmh"
-lazy val benchmarkFilePattern    = ".*Benchmark.*"
-// Both spellings derive from `benchmarkPackage` so renaming it cannot leave one gate excluding the
-// benchmarks and another shipping them.
-lazy val benchmarkPackagePattern = benchmarkPackage.replace(".", "\\.") + "\\..*"
-lazy val benchmarkPackagePath    = benchmarkPackage.replace('.', '/')
-
-// One shared answer to "is this archive-relative path present ONLY because of the benchmarks?".
-// Consumed by BOTH `packageBin` and `packageSrc`: benchmarks are not API, so neither the compiled
-// classes nor the sources belong in a published artifact.
-// `Jmh / classDirectory` IS the Compile class directory, so `Jmh/compile` writes three shapes of
-// artefact straight into what `packageBin` reads, and only the first was ever filtered (#333):
-//   1. generated classes            — `*Benchmark*.class`, incl. `<pkg>/jmh_generated/*_jmhTest.class`
-//   2. generated METADATA resources — `META-INF/BenchmarkList`, `META-INF/CompilerHints`
-//   3. bare DIRECTORY mappings      — `<benchmarkPackagePath>` itself (no trailing slash, so a
-//      `startsWith(path + "/")` test alone misses it) and `<pkg>/jmh_generated`
-// Measured 2026-09-01: a clean jar holds 668 entries, one built after `Jmh/compile` holds 671 — the
-// two metadata files plus the `META-INF/` directory entry created for them.
-// The directory entry and the package CONTENTS are two conditions, deliberately not collapsed into
-// one slash-less prefix: `startsWith(benchmarkPackagePath)` alone would also swallow a future
-// sibling package such as `…gatling.jmhutils`, silently dropping production classes from the jar.
-// `jmh_generated` is JMH's hardcoded generated-package name, matched as a whole path segment; no
-// production package uses it.
-lazy val isBenchmarkArtifact: String => Boolean = path =>
-  path.matches(".*" + benchmarkFilePattern + "\\.(class|scala|java)") ||
-    path == benchmarkPackagePath ||
-    path.startsWith(benchmarkPackagePath + "/") ||
-    path.split("/").contains("jmh_generated") ||
-    path == "META-INF/BenchmarkList" ||
-    path == "META-INF/CompilerHints"
-
 // Strict diagnostics (#275): curated compiler lints escalated to errors on ALL scopes, always on
 // (local == CI, no drift). Tolerated diagnostics get a per-site @nowarn("cat=...") with a
 // justification — never a category-wide downgrade.
@@ -61,7 +26,7 @@ lazy val strictScalacOptions = Seq(
   "-Werror",
 )
 
-// Applied to BOTH projects so the relocated integration sources keep exactly the compiler contract
+// Applied to all projects so the relocated integration sources keep exactly the compiler contract
 // they had under the old `it` configuration (spec 012, FR-007/FR-009). Deliberately NOT
 // `ThisBuild / scalacOptions` — a plugin doing `scalacOptions ++=` at project scope would silently
 // win over a delegated value.
@@ -76,7 +41,7 @@ lazy val commonSettings = Seq(
 )
 
 lazy val root = (project in file("."))
-  .enablePlugins(GitVersioning, JmhPlugin)
+  .enablePlugins(GitVersioning)
   // Aggregation is what keeps scalafmtAll / scalafixAll / Test-compile / clean reaching the
   // `integration` subproject; without it those gates go silently inert on its sources — the exact
   // FR-007 "gate inert / false green" defect. `LocalProject(...)` is required: a bare forward
@@ -119,8 +84,6 @@ lazy val root = (project in file("."))
     coverageMinimumStmtTotal               := 75,
     coverageMinimumBranchTotal             := 66,
     coverageFailOnMinimum                  := true,
-    coverageExcludedFiles                  := benchmarkFilePattern,
-    coverageExcludedPackages               := benchmarkPackagePattern,
     // Binary-compatibility ADVISORY check (#274): never fails the build. Local: `mimaReportBinaryIssues
     // || true` (the `|| true` is required — mimaReportBinaryIssues exits non-zero on findings;
     // mimaFindBinaryIssues is a silent internal task that returns problems as a value without
@@ -140,40 +103,21 @@ lazy val root = (project in file("."))
     mimaBinaryIssueFilters ++= Seq(
       "org.galaxio.gatling.feeders.SeparatedValuesFeeder.apply",
     ).map(ProblemFilters.exclude[DirectMissingMethodProblem](_)),
-    // ...and out of the published artifact. Benchmarks live on the production classpath so `Jmh/run`
-    // can see them, but they are not API: shipping them also drags jmh-core and the jmh-generator
-    // artifacts into the POM at compile scope, i.e. transitively onto every consumer. Same shared
-    // benchmark definition every other gate uses (#210).
-    Compile / packageBin / mappings        := (Compile / packageBin / mappings).value.filterNot { case (_, path) =>
-      isBenchmarkArtifact(path)
-    },
-    // ...and out of the SOURCES artifact too. `packageSrc` was never filtered, so every release so
-    // far shipped the benchmark sources; the same predicate answers for both archives.
-    Compile / packageSrc / mappings        := (Compile / packageSrc / mappings).value.filterNot { case (_, path) =>
-      isBenchmarkArtifact(path)
-    },
-    // JmhPlugin adds jmh-core / jmh-generator-* unscoped, so they land as `compile` dependencies in
-    // an Apache-2.0 POM. They are build-time only — never needed by a consumer.
-    libraryDependencies                    := libraryDependencies.value.map { m =>
-      if (m.organization == "org.openjdk.jmh") m % Provided else m
-    },
-    // ...but `Jmh / run` FORKS, and a forked run reads `Jmh / fullClasspathAsJars`, which is built
-    // from `Jmh / dependencyClasspathAsJars` — a key JmhPlugin never touches (it only appends the
-    // Compile classpath to the non-forked `Jmh / dependencyClasspath`). So the fork drops exactly
-    // the modules the rewrite above just demoted and dies with
-    // `ClassNotFoundException: org.openjdk.jmh.Main` (#333). This applies the plugin's own line to
-    // the key the fork actually reads. Scoped to `Jmh`: it feeds `Jmh / fullClasspathAsJars` and
-    // nothing else, so `makePom` is byte-identical with and without it — jmh stays `provided`,
-    // never `compile` (1.23.0-1.25.0 shipped it at compile scope; the rewrite above is what fixed
-    // that, and no remedy here may touch `libraryDependencies`).
-    // Sourced from the `AsJars` variant, not from `Compile / dependencyClasspath`: the two keys are
-    // separate precisely because only the former promises packaged jars to a forked process. Today
-    // every entry is a Coursier jar either way, but a future `dependsOn` would contribute a class
-    // DIRECTORY that the fork would receive as though it were a jar.
-    Jmh / dependencyClasspathAsJars ++= (Compile / dependencyClasspathAsJars).value,
-    // Benchmark sources are invisible to the lint gate too — same shared definition as coverage (FR-022).
-    Compile / scalafix / unmanagedSources  := (Compile / scalafix / unmanagedSources).value
-      .filterNot(_.getName.matches(benchmarkFilePattern)),
+  )
+
+lazy val benchmarks = (project in file("benchmarks"))
+  .enablePlugins(JmhPlugin)
+  .dependsOn(root)
+  .settings(commonSettings)
+  .settings(
+    name                                  := "gatling-picatinny-benchmarks",
+    publish / skip                        := true,
+    mimaFailOnNoPrevious                  := false,
+    mimaPreviousArtifacts                 := Set.empty,
+    coverageEnabled                       := false,
+    Compile / scalafix / unmanagedSources := Seq.empty,
+    libraryDependencies ++= (gatlingCore ++ gatlingShared ++ fastUUID).map(_.withConfigurations(Some("compile"))),
+    libraryDependencies ++= scalaTest,
   )
 
 // Testcontainers-backed integration tests. Replaces the custom `it` configuration, which sbt 2
