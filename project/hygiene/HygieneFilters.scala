@@ -34,9 +34,5 @@ object HygieneFilters extends AutoPlugin {
       "io.gatling",
       "gatling-redis*",
     ), // kept: pins redisclient to Gatling's own version
-    unusedCompileDependenciesFilter -= moduleFilter(
-      "org.openjdk.jmh",
-      "jmh-generator*",
-    ), // sbt-jmh code-generation-time dependency
   )
 }

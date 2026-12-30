@@ -113,7 +113,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/sbt-setup
-      - run: sbt scalafmtCheckAll scalafmtSbtCheck
+      - run: sbt scalafmtCheckAll scalafmtSbtCheck benchmarks/scalafmtCheckAll
 
   lint:
     name: Lint (scalafix)
@@ -195,7 +195,7 @@ jobs:
       - name: Test
         # `testOnly`, not `test`: on sbt 2 `test` is `testQuick` and reports success having run
         # zero tests off the task cache.
-        run: sbt "Test/testOnly"
+        run: sbt "Test/testOnly" "benchmarks/Jmh/compile" "benchmarks/Test/testOnly"
       - name: Publish unit test results (Java ${{ matrix.java-version }})
         if: always()
         uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0

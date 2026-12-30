@@ -72,19 +72,12 @@ private[gatling] object GovIdGenerators {
       case bs  => s"${getRandomElement(bs, 6)}$idNum"
     }
 
-    @tailrec
-    def luhnSum(i: Int, acc: Int): Int =
-      if (i < body.length) {
-        val d     = body.charAt(i).asDigit
-        val delta =
-          if (i % 2 == 0) {
-            val doubled = d * 2
-            if (doubled > 9) doubled - 9 else doubled
-          } else d
-        luhnSum(i + 1, acc + delta)
-      } else acc
-
-    val controlNum = (10 - luhnSum(0, 0) % 10) % 10
+    val sum        = (0 until body.length).foldLeft(0) { (acc, i) =>
+      val digit   = body.charAt(i).asDigit
+      val doubled = if (i % 2 == 0) digit * 2 else digit
+      acc + (if (doubled > 9) doubled - 9 else doubled)
+    }
+    val controlNum = (10 - sum % 10) % 10
     s"$body$controlNum"
   }
 

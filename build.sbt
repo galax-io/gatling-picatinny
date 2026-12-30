@@ -26,7 +26,7 @@ lazy val strictScalacOptions = Seq(
   "-Werror",
 )
 
-// Applied to BOTH projects so the relocated integration sources keep exactly the compiler contract
+// Applied to all projects so the relocated integration sources keep exactly the compiler contract
 // they had under the old `it` configuration (spec 012, FR-007/FR-009). Deliberately NOT
 // `ThisBuild / scalacOptions` — a plugin doing `scalacOptions ++=` at project scope would silently
 // win over a delegated value.

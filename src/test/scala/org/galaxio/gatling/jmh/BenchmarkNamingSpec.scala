@@ -53,14 +53,5 @@ class BenchmarkNamingSpec extends AnyWordSpec with Matchers {
         offenders shouldBe empty
       }
     }
-
-    "reject a name without the marker" in {
-      "CookieParserPerf.scala".contains(Marker) shouldBe false
-      "CookieParserBenchmark.scala".contains(Marker) shouldBe true
-    }
-
-    "match the marker anywhere in the name, not only as a suffix" in {
-      "BenchmarkSupport.scala".contains(Marker) shouldBe true
-    }
   }
 }

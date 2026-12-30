@@ -163,9 +163,9 @@ with exactly one recorded exception.
 
 JMH benchmarks live in the unaggregated `benchmarks` subproject (`benchmarks/src/main/scala`,
 `publish / skip := true`), so they never touch `root`'s published artifacts, POM, coverage
-denominator, or scalafix scope. Run them natively on both sbt 1 and sbt 2 via
-`sbt "benchmarks/Jmh/run ..."`. This eliminates the sbt 2 `NoClassDefFoundError` caused by
-stripping `*Benchmark*` classes from `root`'s `packageBin` jar.
+denominator, or scalafix scope. Verified on sbt 2.0.12 via `sbt "benchmarks/Jmh/run ..."`; this
+eliminates the sbt 2 `NoClassDefFoundError` caused by stripping `*Benchmark*` classes from `root`'s
+`packageBin` jar.
 
 This is the **only** permitted single-major capability. Any new build plugin must state its
 availability on both majors as part of the change that proposes it; a second undocumented gap is a
@@ -233,7 +233,7 @@ subproject (`benchmarks/src/main/scala`).
 | Gate | Local check | Local fix | Escape hatch |
 |------|------------|-----------|--------------|
 | Format | `sbt scalafmtCheckAll scalafmtSbtCheck` | `sbt scalafmtAll scalafmtSbt` | none |
-| Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | `// scalafix:ok <Rule>` on the offending line, or a bare `// scalafix:off <Rule>` … `// scalafix:on <Rule>` block, ALWAYS with a `// Justification:` line |
+| Lint (scalafix, #273) | `sbt "scalafixAll --check"` | `sbt scalafixAll scalafmtAll` (fix, then format — they converge) | bare `// scalafix:ok <Rule>` on the offending line (rationale in the enclosing declaration's Scaladoc, never an in-body comment) |
 | Binary compatibility (ADVISORY, #274) | `sbt mimaReportBinaryIssues \|\| true` — the `\|\| true` is required: `mimaReportBinaryIssues` alone exits non-zero on findings (its sibling `mimaFindBinaryIssues` is a silent internal task that returns problems as a value without printing them — do not use it directly, it looks clean even when it is not); CI annotates PRs with `::warning::` and stays green | restore the API, or acknowledge an intentional break | `mimaBinaryIssueFilters` entry in `build.sbt` + justification comment + constitution-II version bump; reviewing outstanding warnings is a mandatory release-checklist step (AGENTS.md) |
 | Compiler diagnostics (#275) | `sbt compile Test/compile integration/Test/compile` — `-Xlint:_,-infer-any` + `-Wunused` + `-Wdead-code` under `-Werror`, always on | fix the diagnostic | per-site `@nowarn("cat=…"/"msg=…")` + justification comment — never a category-wide downgrade; documented category exclusions live in the `build.sbt` flag comment (currently: `infer-any` — heterogeneous feeder records are the domain type) |
 | Dependency hygiene (REPORT-ONLY, #276) | `sbt --batch --addPluginSbtFile=project/hygiene/plugins.sbt undeclaredCompileDependencies unusedCompileDependencies` — **sbt 1 only** (see "Supported sbt majors and per-major gate availability" above); never CI-gated; run manually before each release (AGENTS.md, Release). `--batch` is mandatory: without it a non-TTY run is SIGKILLed after "done compiling" and looks like a hang | declare the dependency in `project/Dependencies.scala` or remove it | accepted findings carry a justified `…DependenciesFilter` entry in `project/hygiene/HygieneFilters.scala` (macro artifacts, umbrella version pins, codegen-time deps) |

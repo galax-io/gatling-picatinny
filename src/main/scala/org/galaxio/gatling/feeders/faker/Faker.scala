@@ -202,15 +202,14 @@ object Faker {
   /** Lowercases the name, collapses every run of non-`[a-z0-9]` chars to a single dot, and trims leading/trailing dots.
     * Single-pass equivalent of `toLowerCase.replaceAll("[^a-z0-9]+", ".").stripPrefix(".").stripSuffix(".")` — the initial
     * `toLowerCase` stays because its locale-aware special casing (e.g. U+0130) is not reproducible per char.
+    *
+    * Uses `while` + `var` because a lifted `@tailrec` loop blocks HotSpot C2 escape analysis of the `StringBuilder` (+24 B/op).
     */
   private def normalizeEmailLocalPart(name: String): String = {
     val lowered    = name.toLowerCase
     val sb         = new java.lang.StringBuilder(lowered.length)
-    // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op).
     var pendingDot = false // scalafix:ok DisableSyntax.var
-    // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op).
     var i          = 0     // scalafix:ok DisableSyntax.var
-    // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op).
     while (i < lowered.length) { // scalafix:ok DisableSyntax.while
       val c = lowered.charAt(i)
       if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
@@ -912,15 +911,16 @@ object Faker {
     def word(): Generator[String] =
       oneOf(FakerData.loremWords)
 
+    /** Uses `while` + `var` because a lifted `@tailrec` loop blocks HotSpot C2 escape analysis of the `StringBuilder` (+24
+      * B/op, +7% latency on `fakerLoremWordsSample`).
+      */
     def words(count: Int): Generator[String] = {
       require(count > 0, s"count must be > 0: $count")
       val data = FakerData.loremWords
       Generator.delay {
         val rnd = ThreadLocalRandom.current()
         val sb  = new java.lang.StringBuilder(count * 8)
-        // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op, +7% latency).
         var i   = 0 // scalafix:ok DisableSyntax.var
-        // Justification: JMH hot path — lifted @tailrec blocks StringBuilder escape analysis (+24 B/op, +7% latency).
         while (i < count) { // scalafix:ok DisableSyntax.while
           if (i > 0) sb.append(' ')
           sb.append(data(rnd.nextInt(data.size)))
