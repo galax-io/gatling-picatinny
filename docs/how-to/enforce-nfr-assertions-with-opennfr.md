@@ -96,3 +96,5 @@ class MySimulation : Simulation() {
 ```
 
 If any predicate in the file is unsupported or malformed, `OpenNfrAssertions.fromYaml` throws `OpenNfrException` listing every reason at once and emits no partial assertions. See the [Transactions and Assertions Reference](../reference/transactions-and-assertions.md) for all supported selectors, aggregations, units, and refused shapes.
+
+> **A key the renderer does not read is ignored, without an error.** This includes `spec.guards`, added in OpenNFR `v0.20.0`: a condition written there is not checked, and the run can pass. It also includes a misspelled key such as `gaurds`. Write a condition of the whole run as `guards` of a requirement with `selector: {}`, as in the example above.

@@ -6,6 +6,8 @@ Picatinny's experimental `OpenNfrAssertions` implements [OpenNFR](https://github
 
 In the legacy NFR-YAML loader, an unrecognized key logged a warning and was skipped—so a file with ten requirements could silently run only nine checks. By contrast, `OpenNfrAssertions.fromYaml` decodes the YAML via circe's accumulating decoder (`decodeAccumulating`) and resolves every predicate against the OpenNFR reachability rules before emitting a single Gatling `Assertion`. If any field, selector, metric, unit, or operator cannot be rendered, `OpenNfrException` is thrown listing **every** error in the document, and zero assertions are returned.
 
+The refusal covers the keys the renderer reads. Any other key is ignored without an error, `spec.guards` of OpenNFR `v0.20.0` among them, so a condition written there is not checked. A condition of the whole run goes into the `guards` of a requirement with `selector: {}`.
+
 ## Retirement of `http.client.request.duration` and the Group Metric Split
 
 OpenNFR `v0.8.0` retired `http.client.request.duration` because a single name conflated vantage point (client vs. server), protocol (`http`), and granularity (individual request vs. group), and overlapped with metrics emitted by non-load-test telemetry producers. Picatinny intentionally does **not** alias the retired name—documents containing it fail with a message pointing to its two replacements:
