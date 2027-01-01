@@ -57,6 +57,15 @@ class VaultFeederSpec extends AnyWordSpec with Matchers {
     }
   }
 
+  "VaultFeeder errors" should {
+    "keep the password of the URL out of a login parse error" in {
+      val thrown = intercept[RuntimeException] {
+        VaultFeeder.parseLoginResponse("not-json", "http://user:pw-secret@vault/v1/auth/approle/login")
+      }
+      thrown.getMessage should (include("http://******@vault/v1/auth/approle/login") and not include "pw-secret")
+    }
+  }
+
   "VaultFeeder.parseSecretResponse" should {
     "throw RuntimeException on malformed JSON" in {
       val thrown = intercept[RuntimeException] {

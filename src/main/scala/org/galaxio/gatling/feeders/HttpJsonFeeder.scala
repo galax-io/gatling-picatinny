@@ -26,7 +26,8 @@ object HttpJsonFeeder extends LazyLogging {
     * @param headers
     *   optional HTTP headers as alternating `name, value, name, value, ...`
     * @throws org.galaxio.gatling.utils.HttpClientException
-    *   if the response status is not 2xx; the message holds the full URL and up to 500 characters of the body
+    *   if the response status is not 2xx; the message holds the URL without its credentials, query values and fragment, and up
+    *   to 500 characters of the body
     */
   def apply(
       url: String,
