@@ -160,7 +160,7 @@ Strategy constants in `Feeders`: `Feeders.FAIL_ON_DUPLICATE`, `Feeders.LAST_WINS
 |---|---|---|
 | `HttpJsonFeeder(url, keys, headers = Seq.empty)` | `(url: String, keys: List[String], headers: Seq[String] = Seq.empty): IndexedSeq[Record[String]]` | Issues HTTP GET to `url`, parses top-level JSON fields matching `keys`, converts non-strings via `.toString` (`null` becomes `"null"`) |
 
-`headers` takes alternating `name, value` strings. A response outside 2xx stops the feeder with `HttpClientException`; its message holds the full URL and up to 500 characters of the body, so pass secrets in headers, not in the URL. If `keys` is non-empty and none of them is found in the JSON, the record is empty and a warning is logged.
+`headers` takes alternating `name, value` strings. A response outside 2xx stops the feeder with `HttpClientException`; its message holds the URL with its credentials, query values and fragment replaced by `******`, and up to 500 characters of the body. A secret in the path stays, so pass secrets in headers, not in the URL. If `keys` is non-empty and none of them is found in the JSON, the record is empty and a warning is logged.
 
 ## Deprecated Feeders (`Random*Feeder` and `RegexFeeder`)
 
