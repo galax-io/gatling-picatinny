@@ -137,6 +137,17 @@ class HttpJsonFeederSpec extends AnyWordSpec with Matchers with MockFactory {
       }
     }
 
+    "given a URL that holds secrets" should {
+
+      "keep the password and the token out of the error" in {
+        val secretUrl = "http://user:pw-secret@localhost/data?token=tk-secret"
+        val getter    = mock[HttpGetter]
+        (getter.get _).expects(secretUrl, Seq.empty[String]).returning(HttpResult(401, "denied")).once()
+        val ex        = the[HttpClientException] thrownBy HttpJsonFeeder.fetch(getter, secretUrl, List("a"), Seq.empty)
+        ex.getMessage shouldBe "HTTP GET http://******@localhost/data?token=****** failed with status 401: denied"
+      }
+    }
+
     "none of the requested keys is found" should {
 
       "warn once with the requested and available keys, and return an empty record" in {

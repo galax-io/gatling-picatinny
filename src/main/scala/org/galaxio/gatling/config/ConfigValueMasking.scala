@@ -148,6 +148,33 @@ private[gatling] object ConfigValueMasking {
         }
     }
 
+  /** A URL fit for an error message: the userinfo, every query value and the fragment become the placeholder; the scheme, host,
+    * path and parameter names stay. A URL that does not parse, or has no scheme or host, is replaced whole, as there is no
+    * telling where its secret starts.
+    */
+  def redactUrl(raw: String): String =
+    Try(new URI(raw)).toOption
+      .filter(uri => Option(uri.getScheme).isDefined && Option(uri.getHost).isDefined)
+      .map(redactParts)
+      .getOrElse(Replacement)
+
+  private def redactParts(uri: URI): String = {
+    val authority = Option(uri.getRawUserInfo) match {
+      case Some(userInfo) => s"$Replacement@${uri.getRawAuthority.stripPrefix(s"$userInfo@")}"
+      case None           => uri.getRawAuthority
+    }
+    val query     = Option(uri.getRawQuery).map(_.split("&", -1).map(redactParameter).mkString("?", "&", "")).getOrElse("")
+    val fragment  = Option(uri.getRawFragment).map(_ => s"#$Replacement").getOrElse("")
+    s"${uri.getScheme}://$authority${uri.getRawPath}$query$fragment"
+  }
+
+  private def redactParameter(parameter: String): String =
+    parameter.split("=", 2) match {
+      case Array(name, _) => s"$name=$Replacement"
+      case Array("")      => ""
+      case _              => Replacement
+    }
+
   private def fallbackRedact(value: String): String =
     value.replaceAll("://[^/\\s]*@", s"://$Replacement@") match {
       case stripped if stripped != value => stripped
