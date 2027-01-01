@@ -110,6 +110,36 @@ class THttpClientSpec extends AnyWordSpec with Matchers with MockFactory {
       ex.getMessage should include(uri)
     }
 
+    "replace the user, the query values and the fragment in the error of a failed status" in {
+      val (client, _) = clientReturning(HttpResult(401, "denied"))
+      val uri         = "http://user:pw-secret@localhost:8080/data?token=tk-secret&id=42&bare-secret#frag-secret"
+      val ex          = the[HttpClientException] thrownBy client.getOrThrow(uri)
+      ex.getMessage shouldBe
+        "HTTP GET http://******@localhost:8080/data?token=******&id=******&******#****** failed with status 401: denied"
+      ex.uri shouldBe uri
+    }
+
+    "not quote a URL it cannot send" in {
+      val (client, _) = clientReturning(HttpResult(200, "ok"))
+      Seq(
+        "http://user:pw-secret@localhost/data?token=tk secret",
+        "http://user:pw-secret@my_host/data?token=tk-secret",
+        "user:pw-secret@localhost/data?token=tk-secret",
+      ).foreach { uri =>
+        val ex = the[IllegalArgumentException] thrownBy client.get(uri)
+        ex.getMessage should (not include "pw-secret" and not include "tk-secret" and not include "tk secret")
+        Option(ex.getCause) shouldBe None
+      }
+    }
+
+    "not quote the value of a header it rejects" in {
+      val (client, _) = clientReturning(HttpResult(200, "ok"))
+      val ex          = the[IllegalArgumentException] thrownBy
+        client.get("http://localhost/data", Seq("Authorization", "Bearer tk-secret\n"))
+      ex.getMessage should not include "tk-secret"
+      Option(ex.getCause) shouldBe None
+    }
+
     "close without throwing" in {
       val (client, _) = clientReturning(HttpResult(200, "ok"))
       client.get("http://localhost/get")

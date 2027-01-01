@@ -1,5 +1,7 @@
 package org.galaxio.gatling.utils
 
+import org.galaxio.gatling.config.ConfigValueMasking
+
 import java.net.URI
 import java.net.http.HttpClient.Redirect
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
@@ -20,6 +22,9 @@ case class HttpResult(statusCode: Int, body: String) {
   def isSuccess: Boolean = statusCode >= 200 && statusCode < 300
 }
 
+/** A response with a status outside 2xx. The message made by the companion holds the URL without its credentials, query values
+  * and fragment; [[uri]] keeps the URL as it was given, so do not log it.
+  */
 class HttpClientException(
     val method: HttpMethod,
     val uri: String,
@@ -36,7 +41,7 @@ object HttpClientException {
       method,
       uri,
       statusCode,
-      s"HTTP ${method.name} $uri failed with status $statusCode: ${body.take(BodyPreviewLimit)}",
+      s"HTTP ${method.name} ${ConfigValueMasking.redactUrl(uri)} failed with status $statusCode: ${body.take(BodyPreviewLimit)}",
     )
 }
 
@@ -110,12 +115,26 @@ final class THttpClient private (
       case None          => (headers, HttpRequest.BodyPublishers.noBody())
     }
 
-    val base    = HttpRequest.newBuilder().uri(URI.create(uri)).timeout(timeout)
-    val withHdr = if (allHeaders.nonEmpty) base.headers(allHeaders: _*) else base
-    val request = withHdr.method(method.name, publisher).build()
-
-    send0(request)
+    send0(request(method, uri, allHeaders, publisher))
   }
+
+  /** The JDK quotes the URL or the header value it rejects, so its exception is replaced and not chained. */
+  private def request(
+      method: HttpMethod,
+      uri: String,
+      headers: Seq[String],
+      publisher: HttpRequest.BodyPublisher,
+  ): HttpRequest =
+    try {
+      val base    = HttpRequest.newBuilder().uri(URI.create(uri)).timeout(timeout)
+      val withHdr = if (headers.nonEmpty) base.headers(headers: _*) else base
+      withHdr.method(method.name, publisher).build()
+    } catch {
+      case _: IllegalArgumentException =>
+        throw new IllegalArgumentException(
+          s"HTTP ${method.name} ${ConfigValueMasking.redactUrl(uri)}: the URL or a header is not valid",
+        )
+    }
 
   private def ensureSuccess(result: HttpResult, method: HttpMethod, uri: String): HttpResult =
     if (result.isSuccess) result

@@ -163,7 +163,11 @@ object VaultFeeder extends LazyLogging {
 
   private[feeders] def parseLoginResponse(body: String, loginUrl: String): String = {
     val loginJson = Try(parse(body)).fold(
-      e => throw new RuntimeException(s"Failed to parse Vault login response as JSON from $loginUrl", e),
+      e =>
+        throw new RuntimeException(
+          s"Failed to parse Vault login response as JSON from ${ConfigValueMasking.redactUrl(loginUrl)}",
+          e,
+        ),
       identity,
     )
     Try(extractClientToken(loginJson)).fold(
